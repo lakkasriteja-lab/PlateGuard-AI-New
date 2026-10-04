@@ -1,0 +1,9 @@
+================================================================================
+ PLATEGUARD AI - COMPLETE FRONTEND UPGRADE & SYSTEM ARCHITECTURE DOCUMENTATION
+ AI-Powered Vehicle Recognition, Secure Access Control & Smart Parking Automation
+================================================================================
+
+(This documentation is identical to root /PROJECT_FEATURES_AND_ARCHITECTURE.txt)
+
+Please refer to the main file:
+file:///c:/Users/Ramyasri/OneDrive/Desktop/Smartvehicle/PROJECT_FEATURES_AND_ARCHITECTURE.txt
