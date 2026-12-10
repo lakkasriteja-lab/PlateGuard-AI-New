@@ -1,10 +1,6 @@
 import axios from 'axios';
 
-/**
- * Central Axios HTTP Client for PlateGuard AI
- * Includes automatic JWT token injection, organization tenant headers, and standardized error normalization.
- */
-const getBaseUrl = () => {
+export const getApiBaseUrl = () => {
   try {
     if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) {
       return import.meta.env.VITE_API_URL;
@@ -12,58 +8,73 @@ const getBaseUrl = () => {
   } catch {
     // fallback
   }
-  return 'http://localhost:8000/api/v1';
+  return 'http://127.0.0.1:8000/api/v1';
+};
+
+export const getServerRootUrl = () => {
+  const apiUrl = getApiBaseUrl();
+  return apiUrl.replace(/\/api\/v1\/?$/, '');
 };
 
 export const apiClient = axios.create({
-  baseURL: getBaseUrl(),
-  timeout: 15000,
+  baseURL: getApiBaseUrl(),
+  timeout: 20000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Request Interceptor: Attach JWT Token & Active Organization Scope
 apiClient.interceptors.request.use(
   (config) => {
     if (typeof localStorage !== 'undefined') {
       const token = localStorage.getItem('plateguard_token');
+      const orgStr = localStorage.getItem('plateguard_org');
       const userStr = localStorage.getItem('plateguard_user');
 
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
 
-      if (userStr) {
+      let activeOrgId = null;
+      if (orgStr) {
         try {
-          const user = JSON.parse(userStr);
-          if (user?.orgId) {
-            config.headers['X-Organization-ID'] = user.orgId;
-          }
+          activeOrgId = JSON.parse(orgStr)?.id;
         } catch {
-          // Ignore parse error
+          // ignore
         }
       }
+      if (!activeOrgId && userStr) {
+        try {
+          const parsedUser = JSON.parse(userStr);
+          activeOrgId = parsedUser?.organization_id || parsedUser?.orgId;
+        } catch {
+          // ignore
+        }
+      }
+      if (activeOrgId) {
+        config.headers['X-Organization-ID'] = activeOrgId;
+      }
     }
-
     return config;
   },
   (error) => Promise.reject(error)
 );
 
-// Response Interceptor: Standardized Error Extraction
 apiClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
     const customError = {
-      message: error.response?.data?.detail || error.response?.data?.message || error.message || 'An unexpected error occurred',
+      message:
+        error.response?.data?.detail ||
+        error.response?.data?.message ||
+        error.message ||
+        'An unexpected network error occurred.',
       status: error.response?.status || 500,
       data: error.response?.data,
     };
 
-    if (error.response?.status === 401) {
-      // Handle unauthorized session expiration if necessary
-      console.warn('PlateGuard Auth: Session expired or unauthorized');
+    if (error.response?.status === 401 && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('plateguard:unauthorized'));
     }
 
     return Promise.reject(customError);

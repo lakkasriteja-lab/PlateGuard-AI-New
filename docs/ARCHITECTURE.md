@@ -85,18 +85,19 @@ graph TD
     end
 
     subgraph ServiceTier ["4. Domain Intelligence Tier"]
-        VehService["Vehicle Identity Service"]
-        AccessEngine["Policy & Access Evaluation Engine"]
-        MovementTracker["Entry/Exit & Presence State Machine"]
-        ParkingEngine["Dynamic Zone & Floor Allocator"]
-        SecurityEngine["Security Rule Engine & Cooldown Tracker"]
-        TelemetryEngine["Real-Time Operational Telemetry Aggregator"]
+        VehService["Vehicle Identity & Plate Normalization (plate_utils.py)"]
+        AccessEngine["12-Step Access Decision Engine (access_engine.py)"]
+        MovementTracker["Transactional Entry/Exit & Timeline (entry_exit_service.py)"]
+        ParkingEngine["Priority Parking Allocator (parking_service.py)"]
+        CameraMgr["Multi-Camera Bounded Ingestion Manager (camera_ingestion.py)"]
+        SecurityEngine["Alert Rule & Merge Engine (security_service.py)"]
+        NotifEngine["Multi-Channel Notifier (notification_service.py)"]
     end
 
-    subgraph DataTier ["5. Persistence Tier (PostgreSQL 16+)"]
-        PG[(PostgreSQL Database)]
-        Indexes["17 Composite B-Tree Indexes"]
-        DevFallback[(SQLite Local Fallback Engine)]
+    subgraph DataTier ["5. Persistence Tier (PostgreSQL 16+ via psycopg2)"]
+        PG[(PostgreSQL Database: plateguard_db)]
+        Indexes["Composite B-Tree Indexes (16 Tables)"]
+        DevFallback[(SQLite Fallback: Dev/Test Only)]
     end
 
     ClientTier -->|HTTPS / JSON / Multipart| APITier

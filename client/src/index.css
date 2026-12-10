@@ -1,42 +1,39 @@
 @import "tailwindcss";
 
 :root {
-  /* PlateGuard AI Design System Tokens */
-  --bg-deep-navy: #07152B;
-  --bg-midnight: #040D1A;
-  --bg-dark-surface: #0D1D36;
-  --bg-elevated-surface: #112240;
-  --bg-card-glass: rgba(13, 29, 54, 0.85);
+  /* PlateGuard AI Enterprise Design Tokens */
+  --pg-canvas: #F6F7F9;
+  --pg-surface: #FFFFFF;
+  --pg-surface-muted: #F1F3F6;
+  --pg-rail: #14171D;
+  --pg-rail-hover: #1E232C;
+  --pg-border: #E2E6EC;
+  --pg-border-strong: #CBD5E1;
 
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-bright: rgba(32, 217, 255, 0.35);
-  --border-focus: #20D9FF;
+  --pg-ink-primary: #0F172A;
+  --pg-ink-secondary: #475569;
+  --pg-ink-muted: #64748B;
 
-  --color-primary-blue: #146CFF;
-  --color-primary-blue-hover: #0052E0;
-  --color-electric-cyan: #20D9FF;
-  --color-controlled-violet: #8B5CF6;
-  
-  --color-success: #10B981;
-  --color-success-bg: rgba(16, 185, 129, 0.15);
-  --color-warning: #F59E0B;
-  --color-warning-bg: rgba(245, 158, 11, 0.15);
-  --color-danger: #F43F5E;
-  --color-danger-bg: rgba(244, 63, 94, 0.15);
-  --color-vip: #20D9FF;
-  --color-vip-bg: rgba(32, 217, 255, 0.15);
+  /* Distinctive Brand Accent: Deep Pine Teal */
+  --pg-accent: #0F766E;
+  --pg-accent-hover: #0D5C56;
+  --pg-accent-soft: #F0FDFA;
+  --pg-accent-border: #99F6E4;
 
-  --color-primary-white: #F8FAFC;
-  --color-secondary-slate: #94A3B8;
-  --color-muted-slate: #64748B;
+  /* Semantic Status Colors */
+  --pg-success: #15803D;
+  --pg-success-bg: #F0FDF4;
+  --pg-success-border: #BBF7D0;
 
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.25rem;
+  --pg-danger: #B91C1C;
+  --pg-danger-bg: #FEF2F2;
+  --pg-danger-border: #FECACA;
 
-  color-scheme: dark;
+  --pg-warning: #B45309;
+  --pg-warning-bg: #FFFBEB;
+  --pg-warning-border: #FDE68A;
+
+  color-scheme: light;
 }
 
 *,
@@ -47,125 +44,63 @@
 
 html {
   scroll-behavior: smooth;
-  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 }
 
 body {
   margin: 0;
-  background-color: var(--bg-deep-navy);
-  color: var(--color-primary-white);
-  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  background-color: var(--pg-canvas);
+  color: var(--pg-ink-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
   overflow-x: hidden;
 }
 
-/* Custom License Plate Font Style */
 .font-plate {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Reusable Glassmorphism Panel Utilities */
-.glass-panel {
-  background: var(--bg-card-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-2xl);
+.font-mono-num {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-.glass-panel-elevated {
-  background: rgba(17, 34, 64, 0.9);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(32, 217, 255, 0.25);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4), 0 0 25px rgba(20, 108, 255, 0.15);
+.pg-panel {
+  background-color: var(--pg-surface);
+  border: 1px solid var(--pg-border);
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
-/* Glow effects */
-.glow-cyan {
-  box-shadow: 0 0 20px rgba(32, 217, 255, 0.35);
-}
-
-.glow-blue {
-  box-shadow: 0 0 20px rgba(20, 108, 255, 0.4);
-}
-
-.glow-danger {
-  box-shadow: 0 0 20px rgba(244, 63, 94, 0.4);
-}
-
-.glow-success {
-  box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
-}
-
-/* Radar & Scanner Animations */
-@keyframes laser-sweep {
-  0% {
-    top: 5%;
-    opacity: 0.8;
-  }
-  50% {
-    top: 92%;
-    opacity: 1;
-  }
-  100% {
-    top: 5%;
-    opacity: 0.8;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
-.animate-laser {
-  animation: laser-sweep 2.2s ease-in-out infinite;
-}
-
-@keyframes pulse-slow {
-  0%, 100% {
-    opacity: 0.4;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.8;
-    transform: scale(1.03);
-  }
-}
-
-.animate-pulse-slow {
-  animation: pulse-slow 3s ease-in-out infinite;
-}
-
-/* Custom sleek scrollbar */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #07152B;
+  background: #F1F3F6;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #146CFF44;
+  background: #CBD5E1;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #20D9FF66;
-}
-
-button,
-input,
-optgroup,
-select,
-textarea {
-  font-family: inherit;
-}
-
-::selection {
-  background-color: var(--color-primary-blue);
-  color: var(--color-primary-white);
+  background: #94A3B8;
 }

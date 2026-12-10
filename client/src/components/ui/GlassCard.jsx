@@ -1,21 +1,11 @@
 import React from 'react';
 
-/**
- * Reusable GlassCard component featuring dark glassmorphism styling,
- * subtle transparency, backdrop blur, and optional hover effects.
- */
-export const GlassCard = ({
-  children,
-  className = '',
-  hover = false,
-  ...props
-}) => {
-  const baseStyles = 'bg-[#0D1D36]/80 backdrop-blur-md border border-white/10 shadow-xl rounded-2xl p-6 relative overflow-hidden';
-  const hoverStyles = hover ? 'transition-all duration-300 hover:-translate-y-1 hover:border-[#20D9FF]/40 hover:shadow-2xl hover:shadow-[#146CFF]/10' : '';
-
+export const Panel = ({ children, className = '', hover = false, ...props }) => {
   return (
     <div
-      className={`${baseStyles} ${hoverStyles} ${className}`}
+      className={`bg-white border border-[#E2E6EC] rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
+        hover ? 'transition-colors duration-150 hover:border-[#CBD5E1]' : ''
+      } ${className}`}
       {...props}
     >
       {children}
@@ -23,4 +13,5 @@ export const GlassCard = ({
   );
 };
 
-export default GlassCard;
+export const GlassCard = Panel;
+export default Panel;

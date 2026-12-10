@@ -16,3 +16,4 @@ from .notifications import router as notification_router
 from .audit import router as audit_router
 from .telemetry import router as telemetry_router
 from .reports import router as report_router
+from .evaluation import router as evaluation_router

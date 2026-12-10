@@ -1,0 +1,286 @@
+{
+  "run_id": "eval_20261209_065042_a216c0",
+  "timestamp": "2026-12-09T06:52:29.544121+00:00",
+  "profile": "stress",
+  "config": {
+    "anpr_trials": 40,
+    "api_trials": 60,
+    "run_tests": true
+  },
+  "environment": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+    "python": "3.12.16",
+    "database": "PostgreSQL",
+    "db_connected": true,
+    "db_latency_ms": 2.39,
+    "model_name": "PlateGuard YOLOv8 + OpenCV Neural Vision Core + PlateGuard Deep Neural OCR (EasyOCR + Vision Core)",
+    "device": "CPU",
+    "yolo_ready": true,
+    "opencv_ready": true,
+    "easyocr_ready": true
+  },
+  "camera_test_mode": "Software Test Mode / Simulated Ingestion (Physical RTSP not connected)",
+  "anpr_pipeline": {
+    "valid_samples": 40,
+    "plates_extracted": 40,
+    "no_plate_on_valid_samples": 0,
+    "blank_negative_rejected_cleanly": true,
+    "mean_ms": 773.33,
+    "min_ms": 704.18,
+    "max_ms": 872.79,
+    "p50_ms": 773.47,
+    "p95_ms": 849.07,
+    "server_inference_mean_ms": 751.0,
+    "comparison": {
+      "mean": {
+        "reference_ms": 30.54,
+        "actual_ms": 773.33,
+        "diff_ms": 742.79,
+        "diff_pct": 2432.2,
+        "status": "Above reference"
+      },
+      "min": {
+        "reference_ms": 14.19,
+        "actual_ms": 704.18,
+        "diff_ms": 689.99,
+        "diff_pct": 4862.5,
+        "status": "Above reference"
+      },
+      "max": {
+        "reference_ms": 62.11,
+        "actual_ms": 872.79,
+        "diff_ms": 810.68,
+        "diff_pct": 1305.2,
+        "status": "Above reference"
+      }
+    }
+  },
+  "backend_endpoints": {
+    "Plate lookup": {
+      "requests": 60,
+      "successful": 60,
+      "failed": 0,
+      "mean_ms": 23.83,
+      "client_p95_ms": 26.67,
+      "server_p95_ms": 12.45,
+      "comparison": {
+        "reference_ms": 19.94,
+        "actual_ms": 26.67,
+        "diff_ms": 6.73,
+        "diff_pct": 33.8,
+        "status": "Above reference"
+      }
+    },
+    "Parking inventory and statistics": {
+      "requests": 60,
+      "successful": 60,
+      "failed": 0,
+      "mean_ms": 22.76,
+      "client_p95_ms": 25.55,
+      "server_p95_ms": 12.36,
+      "comparison": {
+        "reference_ms": 17.53,
+        "actual_ms": 25.55,
+        "diff_ms": 8.02,
+        "diff_pct": 45.8,
+        "status": "Above reference"
+      }
+    },
+    "Active vehicle roster": {
+      "requests": 60,
+      "successful": 60,
+      "failed": 0,
+      "mean_ms": 31.2,
+      "client_p95_ms": 27.0,
+      "server_p95_ms": 12.41,
+      "comparison": {
+        "reference_ms": 65.62,
+        "actual_ms": 27.0,
+        "diff_ms": -38.62,
+        "diff_pct": -58.9,
+        "status": "Below reference"
+      }
+    },
+    "Camera fleet telemetry": {
+      "requests": 60,
+      "successful": 60,
+      "failed": 0,
+      "mean_ms": 21.09,
+      "client_p95_ms": 25.6,
+      "server_p95_ms": 11.06,
+      "comparison": {
+        "reference_ms": 14.52,
+        "actual_ms": 25.6,
+        "diff_ms": 11.08,
+        "diff_pct": 76.3,
+        "status": "Above reference"
+      }
+    },
+    "Security alerts and metrics": {
+      "requests": 60,
+      "successful": 60,
+      "failed": 0,
+      "mean_ms": 21.3,
+      "client_p95_ms": 24.01,
+      "server_p95_ms": 10.82,
+      "comparison": {
+        "reference_ms": 15.67,
+        "actual_ms": 24.01,
+        "diff_ms": 8.34,
+        "diff_pct": 53.2,
+        "status": "Above reference"
+      }
+    },
+    "Operational telemetry snapshot": {
+      "requests": 60,
+      "successful": 60,
+      "failed": 0,
+      "mean_ms": 38.63,
+      "client_p95_ms": 44.47,
+      "server_p95_ms": 29.76,
+      "comparison": {
+        "reference_ms": 31.72,
+        "actual_ms": 44.47,
+        "diff_ms": 12.75,
+        "diff_pct": 40.2,
+        "status": "Above reference"
+      }
+    }
+  },
+  "functional_suites": {
+    "exit_code": 0,
+    "suites": [
+      {
+        "suite": "Backend API",
+        "file": "server/tests/test_backend_api.py",
+        "paper_expected": 12,
+        "total": 12,
+        "passed": 12,
+        "failed": 0,
+        "skipped": 0,
+        "status": "PASS"
+      },
+      {
+        "suite": "ANPR service",
+        "file": "server/tests/test_anpr.py",
+        "paper_expected": 8,
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "status": "PASS"
+      },
+      {
+        "suite": "Camera domain",
+        "file": "server/tests/test_camera_domain.py",
+        "paper_expected": 25,
+        "total": 25,
+        "passed": 25,
+        "failed": 0,
+        "skipped": 0,
+        "status": "PASS"
+      },
+      {
+        "suite": "Entry-exit domain",
+        "file": "server/tests/test_entry_exit_domain.py",
+        "paper_expected": 25,
+        "total": 25,
+        "passed": 25,
+        "failed": 0,
+        "skipped": 0,
+        "status": "PASS"
+      },
+      {
+        "suite": "Parking domain",
+        "file": "server/tests/test_parking_domain.py",
+        "paper_expected": 20,
+        "total": 20,
+        "passed": 20,
+        "failed": 0,
+        "skipped": 0,
+        "status": "PASS"
+      },
+      {
+        "suite": "Access-control domain",
+        "file": "server/tests/test_access_control_domain.py",
+        "paper_expected": 9,
+        "total": 9,
+        "passed": 9,
+        "failed": 0,
+        "skipped": 0,
+        "status": "PASS"
+      }
+    ],
+    "summary": {
+      "total": 99,
+      "passed": 99,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "e2e_lifecycle": {
+    "status": "PASS",
+    "steps": [
+      {
+        "step": "Vehicle registration",
+        "passed": true
+      },
+      {
+        "step": "Cross-tenant isolation (404)",
+        "passed": true
+      },
+      {
+        "step": "ANPR recognition scan",
+        "passed": true
+      },
+      {
+        "step": "Entry + priority slot allocation",
+        "passed": true
+      },
+      {
+        "step": "Telemetry snapshot check",
+        "passed": true
+      },
+      {
+        "step": "Exit + dwell + slot release",
+        "passed": true
+      },
+      {
+        "step": "Denial alert & resolution",
+        "passed": true
+      },
+      {
+        "step": "Unified timeline retrieval",
+        "passed": true
+      }
+    ]
+  },
+  "cleanup": {
+    "deleted_orgs": 2,
+    "tables": {
+      "notifications": 6,
+      "audit_events": 9,
+      "alerts": 4,
+      "parking_events": 4,
+      "parking_slots": 14,
+      "parking_areas": 1,
+      "parking_tariffs": 1,
+      "entry_exit_events": 6,
+      "vehicle_presence": 3,
+      "access_events": 7,
+      "access_policies": 2,
+      "recognition_events": 1,
+      "cameras": 3,
+      "vehicles": 8,
+      "users": 2,
+      "organizations": 2
+    }
+  },
+  "limitations": [
+    "Recognition accuracy is not claimed because no labeled external ANPR ground-truth benchmark dataset was evaluated.",
+    "Night-time and adverse weather OCR require physical IR illumination and field validation.",
+    "Physical RTSP IP camera feeds and relay barriers were not connected; camera ingestion was validated in software test mode.",
+    "Original IEEE paper latencies came from a separate development machine and dataset; current values reflect live CPU + PostgreSQL execution on this host."
+  ]
+}

@@ -2,29 +2,27 @@
 PlateGuard AI — Smart Parking & Vehicle-Aware Occupancy Matrix Routes
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query
-from sqlalchemy.orm import Session
 from typing import List, Optional
-from datetime import datetime
-import re
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.orm import Session
 
 from database import get_db
-from models import ParkingArea, ParkingSlot, ParkingEvent, ParkingTariff, Vehicle, User
+from models import ParkingArea, ParkingEvent, ParkingSlot, ParkingTariff, User
 from schemas import (
+    ParkingAreaCreate,
     ParkingAreaResponse,
-    ParkingSlotResponse,
     ParkingSlotAllocateRequest,
+    ParkingSlotCreate,
     ParkingSlotReleaseRequest,
+    ParkingSlotResponse,
+    ParkingSlotUpdate,
+    ParkingTariffResponse,
+    ParkingTariffUpdate,
 )
-from utils.auth import get_current_user, require_roles, get_tenant_org_id
+from services.parking_service import ParkingService
+from utils.auth import get_current_user, get_tenant_org_id, require_roles
 
 router = APIRouter(prefix="/api/v1/parking", tags=["Smart Parking & Occupancy"])
-
-
-def normalize_plate(plate: str) -> str:
-    if not plate:
-        return ""
-    return re.sub(r"[^A-Z0-9]", "", str(plate).upper())
 
 
 @router.get("/areas", response_model=List[ParkingAreaResponse])
@@ -32,11 +30,27 @@ async def list_parking_areas(
     org_id: str = Depends(get_tenant_org_id),
     db: Session = Depends(get_db),
 ):
-    """
-    List all configured parking facilities and zones for the organization.
-    """
-    areas = db.query(ParkingArea).filter(ParkingArea.organization_id == org_id).all()
-    return areas
+    return db.query(ParkingArea).filter(ParkingArea.organization_id == org_id).all()
+
+
+@router.post("/areas", response_model=ParkingAreaResponse, status_code=status.HTTP_201_CREATED)
+async def create_parking_area(
+    req: ParkingAreaCreate,
+    org_id: str = Depends(get_tenant_org_id),
+    current_user: User = Depends(require_roles(["admin", "super_admin"])),
+    db: Session = Depends(get_db),
+):
+    area = ParkingArea(
+        organization_id=org_id,
+        name=req.name.strip(),
+        location=req.location.strip(),
+        total_slots=req.total_slots,
+        enabled=req.enabled,
+    )
+    db.add(area)
+    db.commit()
+    db.refresh(area)
+    return area
 
 
 @router.get("/slots", response_model=List[ParkingSlotResponse])
@@ -50,11 +64,7 @@ async def list_parking_slots(
     org_id: str = Depends(get_tenant_org_id),
     db: Session = Depends(get_db),
 ):
-    """
-    List individual 2D parking bays with real-time occupancy status and pagination.
-    """
     query = db.query(ParkingSlot).filter(ParkingSlot.organization_id == org_id)
-
     if parking_area_id:
         query = query.filter(ParkingSlot.parking_area_id == parking_area_id)
     if zone and zone != "ALL":
@@ -67,126 +77,117 @@ async def list_parking_slots(
     return query.order_by(ParkingSlot.slot_number.asc()).offset(offset).limit(limit).all()
 
 
+@router.post("/slots", response_model=ParkingSlotResponse, status_code=status.HTTP_201_CREATED)
+async def create_parking_slot(
+    req: ParkingSlotCreate,
+    org_id: str = Depends(get_tenant_org_id),
+    current_user: User = Depends(require_roles(["admin", "super_admin"])),
+    db: Session = Depends(get_db),
+):
+    area = (
+        db.query(ParkingArea)
+        .filter(ParkingArea.id == req.parking_area_id, ParkingArea.organization_id == org_id)
+        .first()
+    )
+    if not area:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parking area not found.")
+
+    duplicate = (
+        db.query(ParkingSlot)
+        .filter(
+            ParkingSlot.organization_id == org_id,
+            ParkingSlot.parking_area_id == req.parking_area_id,
+            ParkingSlot.slot_number == req.slot_number.strip(),
+        )
+        .first()
+    )
+    if duplicate:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Slot '{req.slot_number}' already exists in this parking area.",
+        )
+
+    slot = ParkingSlot(
+        organization_id=org_id,
+        parking_area_id=req.parking_area_id,
+        slot_number=req.slot_number.strip(),
+        floor=req.floor,
+        zone=req.zone,
+        slot_type=req.slot_type.upper(),
+        status=req.status.upper(),
+        notes=req.notes,
+    )
+    db.add(slot)
+    db.commit()
+    db.refresh(slot)
+    return slot
+
+
+@router.patch("/slots/{slot_id}", response_model=ParkingSlotResponse)
+async def update_parking_slot(
+    slot_id: str,
+    req: ParkingSlotUpdate,
+    org_id: str = Depends(get_tenant_org_id),
+    current_user: User = Depends(require_roles(["admin", "super_admin", "operator"])),
+    db: Session = Depends(get_db),
+):
+    slot = (
+        db.query(ParkingSlot)
+        .filter(ParkingSlot.id == slot_id, ParkingSlot.organization_id == org_id)
+        .first()
+    )
+    if not slot:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parking slot not found.")
+
+    update_data = req.model_dump(exclude_unset=True)
+    if "status" in update_data and update_data["status"]:
+        next_status = update_data["status"].upper()
+        if slot.status == "OCCUPIED" and next_status in ("RESERVED", "OUT_OF_SERVICE"):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot mark an occupied slot as RESERVED or OUT_OF_SERVICE before releasing it.",
+            )
+        update_data["status"] = next_status
+    if "slot_type" in update_data and update_data["slot_type"]:
+        update_data["slot_type"] = update_data["slot_type"].upper()
+
+    for field, value in update_data.items():
+        setattr(slot, field, value)
+
+    db.commit()
+    db.refresh(slot)
+    return slot
+
+
 @router.get("/stats")
 async def get_parking_stats(
     org_id: str = Depends(get_tenant_org_id),
     db: Session = Depends(get_db),
 ):
-    """
-    Compute live dynamic parking telemetry: total bays, occupied, available, reserved, and utilization rate.
-    """
-    slots = db.query(ParkingSlot).filter(ParkingSlot.organization_id == org_id).all()
-    total = len(slots)
-    occupied = sum(1 for s in slots if s.status == "OCCUPIED")
-    available = sum(1 for s in slots if s.status == "AVAILABLE")
-    reserved = sum(1 for s in slots if s.status == "RESERVED")
-    out_of_service = sum(1 for s in slots if s.status == "OUT_OF_SERVICE")
-    occupancy_rate = round((occupied / total * 100), 1) if total > 0 else 0.0
-
-    return {
-        "totalSlots": total,
-        "occupiedSlots": occupied,
-        "availableSlots": available,
-        "reservedSlots": reserved,
-        "outOfServiceSlots": out_of_service,
-        "occupancyRate": occupancy_rate,
-    }
+    return ParkingService.get_stats(db, org_id)
 
 
 @router.post("/allocate", response_model=ParkingSlotResponse)
 async def allocate_parking_slot(
     req: ParkingSlotAllocateRequest,
     org_id: str = Depends(get_tenant_org_id),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Deterministic Vehicle-Aware Smart Slot Allocation:
-    1. Check if vehicle is registered and determine category/type.
-    2. Priority match:
-       - EMERGENCY -> EMERGENCY slot
-       - ACCESSIBLE -> ACCESSIBLE slot
-       - EV -> EV slot
-       - VIP -> VIP slot
-       - STAFF -> STAFF slot
-       - STANDARD -> STANDARD slot
-    3. Strictly refuses OCCUPIED or OUT_OF_SERVICE slots.
-    4. Persists assignment and logs immutable ParkingEvent.
-    """
-    normalized = normalize_plate(req.plate_number)
-    vehicle = db.query(Vehicle).filter(
-        Vehicle.organization_id == org_id,
-        Vehicle.normalized_plate == normalized,
-    ).first()
-
-    # Determine desired slot type from vehicle specifications or request
-    desired_type = "STANDARD"
-    if req.slot_type:
-        desired_type = req.slot_type.upper()
-    elif vehicle:
-        if vehicle.category == "EMERGENCY":
-            desired_type = "EMERGENCY"
-        elif vehicle.category == "VIP" or vehicle.classification == "VIP":
-            desired_type = "VIP"
-        elif vehicle.vehicle_type == "EV":
-            desired_type = "EV"
-        elif vehicle.category == "EMPLOYEE":
-            desired_type = "STAFF"
-
-    # Query candidate slots
-    slots_query = db.query(ParkingSlot).filter(
-        ParkingSlot.organization_id == org_id,
-        ParkingSlot.status == "AVAILABLE",
+    selected_slot = ParkingService.allocate_slot(
+        db=db,
+        organization_id=org_id,
+        plate_number=req.plate_number,
+        parking_area_id=req.parking_area_id,
+        preferred_slot_id=req.preferred_slot_id,
+        slot_type=req.slot_type,
+        notes=req.notes,
     )
-    if req.parking_area_id:
-        slots_query = slots_query.filter(ParkingSlot.parking_area_id == req.parking_area_id)
-
-    available_slots = slots_query.all()
-    if not available_slots:
+    if not selected_slot:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Facility at full capacity. No suitable parking bay available.",
+            detail="No suitable parking bay available (all eligible bays occupied, reserved, or out of service).",
         )
-
-    # Priority selection
-    selected_slot = None
-    if req.preferred_slot_id:
-        for s in available_slots:
-            if s.id == req.preferred_slot_id or s.slot_number == req.preferred_slot_id:
-                selected_slot = s
-                break
-
-    if not selected_slot:
-        # Match preferred type first
-        matching = [s for s in available_slots if s.slot_type == desired_type]
-        if matching:
-            selected_slot = matching[0]
-        else:
-            # Fallback to STANDARD bay
-            standard = [s for s in available_slots if s.slot_type == "STANDARD"]
-            if standard:
-                selected_slot = standard[0]
-            else:
-                selected_slot = available_slots[0]
-
-    # Assign Slot
-    selected_slot.status = "OCCUPIED"
-    selected_slot.vehicle_id = vehicle.id if vehicle else None
-    selected_slot.normalized_plate = normalized
-    selected_slot.occupied_at = datetime.utcnow()
-    selected_slot.notes = req.notes
-
-    # Log Parking Event
-    event = ParkingEvent(
-        organization_id=org_id,
-        parking_area_id=selected_slot.parking_area_id,
-        slot_id=selected_slot.id,
-        vehicle_id=vehicle.id if vehicle else None,
-        normalized_plate=normalized,
-        event_type="ASSIGNMENT",
-        source="SMART_ALLOCATION",
-        notes=f"Allocated slot {selected_slot.slot_number} ({selected_slot.slot_type}) to {req.plate_number}",
-    )
-    db.add(event)
     db.commit()
     db.refresh(selected_slot)
     return selected_slot
@@ -196,84 +197,22 @@ async def allocate_parking_slot(
 async def release_parking_slot(
     req: ParkingSlotReleaseRequest,
     org_id: str = Depends(get_tenant_org_id),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Release occupied parking slot upon vehicle exit, calculate elapsed duration and tariff fee.
-    """
-    slot = None
-    if req.slot_id:
-        slot = db.query(ParkingSlot).filter(
-            ParkingSlot.id == req.slot_id,
-            ParkingSlot.organization_id == org_id,
-        ).first()
-
-    if not slot and req.plate_number:
-        normalized = normalize_plate(req.plate_number)
-        slot = db.query(ParkingSlot).filter(
-            ParkingSlot.organization_id == org_id,
-            ParkingSlot.normalized_plate == normalized,
-            ParkingSlot.status == "OCCUPIED",
-        ).first()
-
-    if not slot:
+    result = ParkingService.release_slot(
+        db=db,
+        organization_id=org_id,
+        slot_id=req.slot_id,
+        plate_number=req.plate_number,
+    )
+    if not result:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No active occupied parking slot found for the specified bay/plate.",
         )
-
-    occupied_at = slot.occupied_at or datetime.utcnow()
-    duration_mins = max(1, int((datetime.utcnow() - occupied_at).total_seconds() / 60))
-
-    # Calculate fee from tariff
-    tariff = db.query(ParkingTariff).filter(
-        ParkingTariff.organization_id == org_id,
-        ParkingTariff.vehicle_type == "CAR",
-    ).first()
-
-    fee = 0.0
-    if tariff:
-        if duration_mins > tariff.grace_period_mins:
-            hours = duration_mins / 60.0
-            if hours <= tariff.base_hours:
-                fee = tariff.base_fee
-            else:
-                fee = tariff.base_fee + ((hours - tariff.base_hours) * tariff.hourly_rate)
-
-    slot_number = slot.slot_number
-    plate = slot.normalized_plate
-    vehicle_id = slot.vehicle_id
-    parking_area_id = slot.parking_area_id
-
-    # Restore to AVAILABLE
-    slot.status = "AVAILABLE"
-    slot.vehicle_id = None
-    slot.normalized_plate = None
-    slot.occupied_at = None
-    slot.expected_exit_at = None
-
-    # Log EXIT Event
-    event = ParkingEvent(
-        organization_id=org_id,
-        parking_area_id=parking_area_id,
-        slot_id=slot.id,
-        vehicle_id=vehicle_id,
-        normalized_plate=plate or "UNKNOWN",
-        event_type="RELEASE",
-        duration_minutes=duration_mins,
-        fee_amount=round(fee, 2),
-        source="GATE_CHECKOUT",
-        notes=f"Released bay {slot_number}. Duration: {duration_mins}m. Fee: ₹{fee:.2f}",
-    )
-    db.add(event)
     db.commit()
-
-    return {
-        "status": "RELEASED",
-        "slotNumber": slot_number,
-        "durationMinutes": duration_mins,
-        "feeAmount": round(fee, 2),
-    }
+    return result
 
 
 @router.get("/events")
@@ -283,9 +222,45 @@ async def list_parking_events(
     org_id: str = Depends(get_tenant_org_id),
     db: Session = Depends(get_db),
 ):
-    """
-    List chronological smart parking session events with limit and offset pagination.
-    """
-    return db.query(ParkingEvent).filter(
-        ParkingEvent.organization_id == org_id,
-    ).order_by(ParkingEvent.timestamp.desc()).offset(offset).limit(limit).all()
+    return (
+        db.query(ParkingEvent)
+        .filter(ParkingEvent.organization_id == org_id)
+        .order_by(ParkingEvent.timestamp.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+
+@router.get("/tariffs", response_model=List[ParkingTariffResponse])
+async def list_tariffs(
+    org_id: str = Depends(get_tenant_org_id),
+    db: Session = Depends(get_db),
+):
+    return db.query(ParkingTariff).filter(ParkingTariff.organization_id == org_id).all()
+
+
+@router.put("/tariffs/{vehicle_type}", response_model=ParkingTariffResponse)
+async def upsert_tariff(
+    vehicle_type: str,
+    req: ParkingTariffUpdate,
+    org_id: str = Depends(get_tenant_org_id),
+    current_user: User = Depends(require_roles(["admin", "super_admin"])),
+    db: Session = Depends(get_db),
+):
+    vtype = vehicle_type.strip().upper()
+    tariff = (
+        db.query(ParkingTariff)
+        .filter(ParkingTariff.organization_id == org_id, ParkingTariff.vehicle_type == vtype)
+        .first()
+    )
+    if not tariff:
+        tariff = ParkingTariff(organization_id=org_id, vehicle_type=vtype)
+        db.add(tariff)
+
+    for field, value in req.model_dump(exclude_unset=True).items():
+        setattr(tariff, field, value)
+
+    db.commit()
+    db.refresh(tariff)
+    return tariff

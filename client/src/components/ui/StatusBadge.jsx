@@ -1,11 +1,7 @@
 import React from 'react';
 
-/**
- * Reusable Semantic Status Badge for PlateGuard AI
- * Maps vehicle classification, authorization, and system states to clear semantic colors.
- */
 export const StatusBadge = ({
-  status = 'WHITELIST',
+  status = 'ACTIVE',
   label,
   showDot = true,
   className = '',
@@ -13,61 +9,99 @@ export const StatusBadge = ({
 }) => {
   const normalized = String(status || '').toUpperCase().trim();
 
-  // Determine semantic category
   let variant = 'neutral';
-  let defaultLabel = normalized;
-
-  if (['WHITELIST', 'AUTHORIZED', 'GRANTED', 'ACTIVE', 'PAID', 'VACANT', 'SUCCESS', 'INSIDE', 'ENTRY', 'ONLINE'].includes(normalized)) {
+  if (
+    [
+      'ALLOW',
+      'WHITELIST',
+      'AUTHORIZED',
+      'ACTIVE',
+      'REGISTERED',
+      'ONLINE',
+      'INSIDE',
+      'ENTRY',
+      'AVAILABLE',
+      'RESOLVED',
+      'DELIVERED',
+      'OPERATIONAL',
+      'HEALTHY',
+    ].includes(normalized)
+  ) {
     variant = 'success';
-  } else if (['BLACKLIST', 'DENIED', 'BLOCKED', 'FLAGGED', 'SUSPENDED', 'DANGER', 'OCCUPIED', 'OFFLINE'].includes(normalized)) {
+  } else if (
+    [
+      'DENY',
+      'BLACKLIST',
+      'WATCHLIST',
+      'RESTRICTED',
+      'CRITICAL',
+      'OFFLINE',
+      'OCCUPIED',
+      'FAILED',
+      'NO_PLATE',
+    ].includes(normalized)
+  ) {
     variant = 'danger';
-  } else if (['VISITOR', 'PENDING', 'WARNING', 'MAINTENANCE', 'UNREGISTERED', 'UNKNOWN', 'DEGRADED', 'STARTING'].includes(normalized)) {
+  } else if (
+    [
+      'SUSPENDED',
+      'INACTIVE',
+      'HIGH',
+      'MEDIUM',
+      'WARNING',
+      'DEGRADED',
+      'RESERVED',
+      'PENDING',
+      'LOGGED',
+      'INITIALIZING',
+      'NEW',
+      'OPEN',
+      'ACKNOWLEDGED',
+    ].includes(normalized)
+  ) {
     variant = 'warning';
-  } else if (['VIP', 'PRIORITY', 'RESERVED', 'EV', 'EXIT'].includes(normalized)) {
-    variant = 'vip';
-  } else if (['OUTSIDE', 'STOPPED', 'DISABLED'].includes(normalized)) {
-    variant = 'neutral';
+  } else if (['VIP', 'EV', 'EMERGENCY', 'ACCESSIBLE', 'EXIT'].includes(normalized)) {
+    variant = 'accent';
   }
 
   const styles = {
     success: {
-      container: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-      dot: 'bg-emerald-400',
+      container: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
+      dot: 'bg-[#16A34A]',
     },
     danger: {
-      container: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-      dot: 'bg-rose-400 animate-pulse',
+      container: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
+      dot: 'bg-[#DC2626]',
     },
     warning: {
-      container: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-      dot: 'bg-amber-400',
+      container: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+      dot: 'bg-[#D97706]',
     },
-    vip: {
-      container: 'bg-[#20D9FF]/15 text-[#20D9FF] border-[#20D9FF]/30',
-      dot: 'bg-[#20D9FF]',
+    accent: {
+      container: 'bg-[#F0FDFA] text-[#0F766E] border-[#99F6E4]',
+      dot: 'bg-[#0F766E]',
     },
     neutral: {
-      container: 'bg-slate-800 text-slate-300 border-slate-700',
-      dot: 'bg-slate-400',
+      container: 'bg-[#F8FAFC] text-[#475569] border-[#CBD5E1]',
+      dot: 'bg-[#64748B]',
     },
   };
 
-  const currentStyle = styles[variant] || styles.neutral;
-
-  const sizeStyles = {
-    sm: 'px-2 py-0.5 text-[10px]',
-    md: 'px-2.5 py-1 text-xs',
-    lg: 'px-3 py-1.5 text-sm font-semibold',
+  const current = styles[variant] || styles.neutral;
+  const sizes = {
+    sm: 'px-2 py-0.5 text-[11px]',
+    md: 'px-2.5 py-0.5 text-xs',
+    lg: 'px-3 py-1 text-xs font-semibold',
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 font-semibold rounded-full border tracking-wide select-none ${sizeStyles[size] || sizeStyles.md} ${currentStyle.container} ${className}`}
+      className={`inline-flex items-center gap-1.5 font-medium rounded border tracking-tight select-none whitespace-nowrap ${
+        sizes[size] || sizes.md
+      } ${current.container} ${className}`}
     >
-      {showDot && (
-        <span className={`w-1.5 h-1.5 rounded-full ${currentStyle.dot}`} />
-      )}
-      <span>{label || defaultLabel}</span>
+      {showDot && <span className={`w-1.5 h-1.5 rounded-full ${current.dot}`} />}
+      <span>{label || normalized}</span>
     </span>
   );
 };

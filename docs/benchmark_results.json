@@ -1,0 +1,63 @@
+{
+  "timestamp": "2026-12-08T19:09:57.978984+00:00",
+  "environment": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+    "python": "3.12.16",
+    "database": "PostgreSQL",
+    "device": "CPU",
+    "yolo_ready": true,
+    "easyocr_ready": true
+  },
+  "anpr_pipeline": {
+    "samples": 20,
+    "mean_ms": 317.57,
+    "min_ms": 253.06,
+    "max_ms": 372.77,
+    "p95_ms": 368.84
+  },
+  "backend_endpoints": {
+    "Plate lookup P95": {
+      "samples": 30,
+      "p95_ms": 9.44,
+      "mean_ms": 8.37,
+      "min_ms": 5.8,
+      "max_ms": 25.55
+    },
+    "Parking inventory P95": {
+      "samples": 30,
+      "p95_ms": 6.32,
+      "mean_ms": 5.2,
+      "min_ms": 4.55,
+      "max_ms": 7.1
+    },
+    "Active vehicle roster P95": {
+      "samples": 30,
+      "p95_ms": 12.54,
+      "mean_ms": 6.42,
+      "min_ms": 4.79,
+      "max_ms": 16.46
+    },
+    "Camera fleet telemetry P95": {
+      "samples": 30,
+      "p95_ms": 22.92,
+      "mean_ms": 6.94,
+      "min_ms": 4.78,
+      "max_ms": 23.51
+    },
+    "Security alerts P95": {
+      "samples": 30,
+      "p95_ms": 10.98,
+      "mean_ms": 5.89,
+      "min_ms": 4.74,
+      "max_ms": 11.49
+    },
+    "Operational telemetry snapshot P95": {
+      "samples": 30,
+      "p95_ms": 36.94,
+      "mean_ms": 14.49,
+      "min_ms": 9.74,
+      "max_ms": 39.1
+    }
+  }
+}

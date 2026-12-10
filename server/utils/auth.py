@@ -70,38 +70,41 @@ def decode_access_token(token: str) -> Optional[dict]:
 
 async def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
-    x_organization_id: Optional[str] = Header(None, alias="X-Organization-ID"),
     db: Session = Depends(get_db),
 ) -> User:
     """
-    Authenticate user via Bearer JWT token or development impersonation headers.
+    Strictly authenticate user via Bearer JWT token.
+    Never falls back to unauthenticated header impersonation or default database users.
     """
-    # 1. Bearer Token Auth
-    if credentials:
-        token = credentials.credentials
-        payload = decode_access_token(token)
-        if payload and "sub" in payload:
-            user_id = payload["sub"]
-            user = db.query(User).filter(User.id == user_id).first()
-            if user and user.is_active:
-                return user
+    if not credentials or not credentials.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required. Provide a valid Bearer token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-    # 2. Fallback / Dev Context: If Header has active org, check for demo user
-    if x_organization_id:
-        user = db.query(User).filter(User.organization_id == x_organization_id).first()
-        if user:
-            return user
+    payload = decode_access_token(credentials.credentials)
+    if not payload or "sub" not in payload:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials or expired session.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-    # 3. Default demo admin user if no auth is provided during local development
-    default_user = db.query(User).first()
-    if default_user:
-        return default_user
+    user = db.query(User).filter(User.id == payload["sub"]).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authenticated user no longer exists.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User account is suspended or inactive.",
+        )
 
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Invalid authentication credentials or expired session.",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    return user
 
 
 def require_roles(allowed_roles: List[str]):
@@ -136,12 +139,28 @@ def get_tenant_org_id(
 ) -> str:
     """
     Extract strictly isolated tenant organizationId.
-    Prevents cross-tenant data leakage.
+    Non-super-admin users cannot override their bound organization via headers.
     """
-    if current_user.role == "super_admin" and x_organization_id:
-        return x_organization_id
-    if current_user.organization_id:
-        return current_user.organization_id
-    if x_organization_id:
-        return x_organization_id
-    return "org_nexus_01"  # Default seed tenant
+    if (current_user.role or "").lower() == "super_admin":
+        if x_organization_id:
+            return x_organization_id
+        if current_user.organization_id:
+            return current_user.organization_id
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Super admin requests to tenant-scoped endpoints must specify X-Organization-ID.",
+        )
+
+    if not current_user.organization_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User is not bound to an active organization.",
+        )
+
+    if x_organization_id and x_organization_id != current_user.organization_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cross-tenant access denied: organization mismatch.",
+        )
+
+    return current_user.organization_id

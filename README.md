@@ -1,480 +1,277 @@
 # PlateGuard AI
 
-### *Vehicle-Centric Intelligent Access and Parking Management Using AI-Based ANPR*
+### *AI-Based Vehicle-Centric Intelligent Access and Parking Management*
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110.0-009688.svg?style=flat&logo=fastapi)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/React-19.2.8-61DAFB.svg?style=flat&logo=react)](https://react.dev)
-[![Vite](https://img.shields.io/badge/Vite-8.2.0-646CFF.svg?style=flat&logo=vite)](https://vitejs.dev)
-[![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-00FFFF.svg?style=flat)](https://ultralytics.com)
-[![EasyOCR](https://img.shields.io/badge/EasyOCR-PyTorch-EE4C2C.svg?style=flat&logo=pytorch)](https://github.com/JaidedAI/EasyOCR)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-4169E1.svg?style=flat&logo=postgresql)](https://www.postgresql.org)
-[![Tests](https://img.shields.io/badge/Tests-36%20Passed%20(100%25)-44CC11.svg?style=flat)]()
-
----
-
-## 1. Project Overview
-
-**PlateGuard AI** is an end-to-end, enterprise-grade physical security, access control, and smart parking management platform driven by a real-time deep learning Automatic Number Plate Recognition (ANPR) perception pipeline.
-
-Designed for commercial business parks, hospital emergency bays, gated residential communities, and multi-tenant campuses, PlateGuard AI unifies disparate security silos into a synchronized **vehicle-centric intelligence workflow**.
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688.svg?style=flat)](https://fastapi.tiangolo.com)
+[![React](https://img.shields.io/badge/React-19-0F766E.svg?style=flat)](https://react.dev)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-336791.svg?style=flat)](https://www.postgresql.org)
+[![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-14171D.svg?style=flat)](https://ultralytics.com)
+[![EasyOCR](https://img.shields.io/badge/EasyOCR-PyTorch-14171D.svg?style=flat)](https://github.com/JaidedAI/EasyOCR)
+[![Tests](https://img.shields.io/badge/IEEE%20Tests-99%2F99%20Passed%20(115%20Total)-15803D.svg?style=flat)](#9-testing--verification)
 
 ---
 
-## 2. Problem Statement
+## 1. Overview
 
-Conventional vehicle access and facility management systems suffer from severe architectural fragmentation:
-- **Disjointed Subsystems**: License plate cameras operate as stand-alone optical appliances with no bidirectional connection to parking allocation or security watchlists.
-- **Transient State Loss**: Most systems treat license plates as momentary string detections rather than tracking the continuous operational presence and movement lifecycle of the vehicle.
-- **Multi-Tenant Vulnerabilities**: Enterprise facilities managing multiple tenant organizations lack cryptographic boundary isolation, risking cross-tenant data exposure.
-- **Superficial Demonstrations**: Many software prototypes rely on simulated/fake OCR strings rather than production-grade neural networks capable of handling optical distortion and contrast challenges.
+**PlateGuard AI** is a full-stack, multi-tenant enterprise software implementation of the IEEE research architecture **“AI-Based Vehicle-Centric Intelligent Access and Parking Management.”**
+
+Rather than treating Automatic Number Plate Recognition (ANPR) as an isolated camera trigger, PlateGuard AI resolves every recognized license plate into a persistent, organization-scoped **vehicle identity** in PostgreSQL and synchronizes optical perception, 12-step access authorization, transactional entry/exit movement tracking, priority-based smart parking allocation, multi-camera bounded ingestion, security alerts, multi-channel notifications, and audit trails in one unified platform.
 
 ---
 
-## 3. Proposed Solution
+## 2. Core Contributions Implemented
 
-PlateGuard AI overcomes these bottlenecks by establishing a unified platform where:
-1. Optical plate recognition executes via a real multi-stage neural pipeline (**YOLOv8 + OpenCV CLAHE + EasyOCR**).
-2. Plate detections resolve directly into a **persistent vehicle identity** tied to tenant organizations.
-3. Access decisions, physical entry/exit movements, smart parking allocations, security alerts, and operational telemetry are automatically synchronized in real time.
-
----
-
-## 4. Core Contribution
-
-PlateGuard AI's core innovation lies in its **vehicle-centric integration architecture**:
-
-```
-Recognition
-    ↓
-Vehicle Identity
-    ↓
-Access Decision
-    ↓
-Entry / Exit State
-    ↓
-Vehicle-Aware Parking
-    ↓
-Security Intelligence
-    ↓
-Unified Vehicle Timeline
-    ↓
-Operational Telemetry
-```
-
-> **Research Positioning**: PlateGuard AI integrates established AI perception and operational technologies into a vehicle-centric intelligence workflow, allowing each detected vehicle to become a persistent operational entity across security, access, parking, movement history, and telemetry.
+1. **Vehicle-Centric Persistent Identity (`server/services/plate_utils.py`, `server/models.py`)**
+   - Alphanumeric plate normalization, organization-scoped vehicle registry lookup, vehicle class/category, authorization status (`ACTIVE`, `SUSPENDED`, `RESTRICTED`, `WATCHLIST`), presence state (`INSIDE`, `OUTSIDE`), recognition confidence/metadata, `RecognitionEvent` ledger, and unified chronological vehicle timelines.
+2. **Real AI ANPR Perception Pipeline (`server/services/detector.py`, `server/services/ocr_engine.py`, `server/routes/anpr.py`)**
+   - Binary magic-byte validation (`JPEG`, `PNG`, `WEBP`, `BMP`), 10 MB payload ceiling (`HTTP 413`), proportional downscaling (`>1920px`), **YOLOv8** vehicle/plate detection, **OpenCV** preprocessing (grayscale, cubic resize, bilateral filtering, CLAHE contrast enhancement, Sobel edge & contour aspect validation), **EasyOCR** character extraction, confidence filtering, inference latency measurement, and CPU/GPU support.
+   - Returns genuine `no_plate_found: true` when no valid plate is detected without fabricating plates.
+3. **12-Step Access Decision Engine (`server/services/access_engine.py`)**
+   - Evaluates: (1) plate normalization, (2) org-scoped lookup, (3) unknown vehicle denial + alert, (4) suspended vehicle denial + alert, (5) watchlist/blacklist denial + alert, (6) organization policy flags, (7) gate & camera context checks, (8) after-hours time restrictions, (9) recent denial counting, (10) repeated-denial threshold alert escalation, (11) mandatory `AuditEvent` logging for every decision, and (12) presence untouched on `DENY`.
+4. **Transactional Entry/Exit Lifecycle (`server/services/entry_exit_service.py`)**
+   - Prevents duplicate active entries (`INSIDE` guard + 60-second scan deduplication), rejects invalid exits when no active entry exists, computes dwell duration (`dwell_seconds`, `duration_minutes`), allocates/releases parking slots transactionally, and synthesizes unified vehicle timelines across recognitions, access decisions, movements, parking, and alerts.
+5. **Priority-Based Smart Parking (`server/services/parking_service.py`)**
+   - Allocates available bays using the exact IEEE priority hierarchy:
+     `1. EMERGENCY` → `2. ACCESSIBLE` → `3. EV` → `4. VIP` → `5. STAFF` → `6. STANDARD`
+   - Strictly skips `OCCUPIED`, `RESERVED`, and `OUT_OF_SERVICE` slots, computes duration-based tariffs on release, and reports per-class occupancy breakdowns (`byClass`).
+6. **Multi-Camera Bounded Ingestion (`server/services/camera_ingestion.py`)**
+   - Per-camera isolated bounded queues (`queue_capacity`), target inference FPS frame sampling, stale-frame dropping, overflow monitoring, health state derivation (`ONLINE`, `DEGRADED`, `OFFLINE`, `STOPPED`), automatic camera alerts (`CAMERA_OFFLINE`, `CAMERA_DEGRADED`, `QUEUE_OVERFLOW`), and software test mode endpoints (`/ingest-frame`, `/simulate-burst`).
+7. **Security Alerts, Notifications & Audit Trails (`server/services/security_service.py`, `server/services/notification_service.py`)**
+   - Supports 9 alert types with duplicate open alert merging (`occurrence_count` tracking) and lifecycle transitions (`NEW` → `ACKNOWLEDGED` → `RESOLVED` / `DISMISSED`).
+   - Dispatches `IN_APP`, `EMAIL`, and `WEBHOOK` notifications while honestly distinguishing `DELIVERED`, `LOGGED` (development mode), `NOT_CONFIGURED`, and `FAILED`.
+8. **PostgreSQL Multi-Tenant Isolation & Hardened Auth (`server/database.py`, `server/utils/auth.py`)**
+   - Enforces strict JWT Bearer authentication (`HTTP 401` when missing/invalid) and strict `organization_id` isolation (`HTTP 403` on cross-tenant spoofing) across all 16 PostgreSQL tables (`psycopg2`) with composite indexes and pagination.
+9. **Enterprise Operations Console (`client/src/`)**
+   - Redesigned React 19 + Tailwind CSS v4 interface using a Porcelain (`#F6F7F9`), Graphite (`#14171D`), and Deep Pine-Teal (`#0F766E`) design system with `Inter` + `JetBrains Mono` (`tabular-nums`), standardized accessible UI components, and 100% live FastAPI/PostgreSQL data across all 13 console pages.
 
 ---
 
-## 5. System Architecture
+## 3. System Architecture
 
-```
-[ Vehicle Inbound ] ---> [ Camera Sensor / Video Stream ]
-                                   |
-                                   v
-             [ Real AI ANPR Pipeline: YOLOv8 + CLAHE + EasyOCR ]
-                                   |
-                                   v
-             [ Tenant-Isolated Vehicle Identity & Policy Engine ]
-                                   |
-                  +----------------+----------------+
-                  |                                 |
-                  v                                 v
-            [ ALLOW PASS ]                    [ DENY PASS ]
-                  |                                 |
-                  +---> Inbound Logged              +---> Security Alert Triggered
-                  +---> Presence = "INSIDE"         +---> Operator Notified
-                  +---> Bay Auto-Allocated          +---> Audit Trail Appended
-                  +---> Timeline Updated            +---> Barrier Locked
-                  +---> Barrier Opened
+```text
+[ Vehicle Image / Camera Frame ]
+               │
+               ▼
+[ Input Hardening: Magic Bytes, 10MB Limit, >1920px Downscale ]
+               │
+               ▼
+[ ANPR Pipeline: YOLOv8 + OpenCV (Bilateral, CLAHE, Sobel) + EasyOCR ]
+               │
+               ▼
+[ Vehicle-Centric Identity (Normalized Plate + Organization Scope) ]
+               │
+               ▼
+[ 12-Step Access Decision Engine (Policy, Gate, Time, Denials, Audit) ]
+       │                                         │
+  [ ALLOW ]                                  [ DENY ]
+       │                                         │
+       ├─► Entry Event & Presence = INSIDE       ├─► Security Alert (Merged Open)
+       ├─► Priority Parking Allocation           ├─► Notifications (IN_APP/EMAIL/WEBHOOK)
+       ├─► Exit Dwell & Bay Auto-Release         └─► Immutable Audit Event
+       └─► Unified Vehicle Timeline & Telemetry
 ```
 
 ---
 
-## 6. End-to-End Operational Workflow
+## 4. Repository Structure
 
-1. **Optical Capture**: Camera detects vehicle approaching terminal and streams high-resolution frame.
-2. **Ingestion Hardening**: FastAPI middleware validates binary magic bytes and scales frames >1920px.
-3. **Plate Localization**: YOLOv8 neural detector localizes vehicle and license plate bounding boxes.
-4. **Image Preprocessing**: OpenCV applies Bilateral filtering, CLAHE contrast enhancement, and Sobel thresholding.
-5. **Character Recognition**: EasyOCR deep CRNN extracts character sequences with confidence scoring.
-6. **Syntax Normalization**: Formats raw text into standardized motor vehicle plate formats.
-7. **Identity Resolution**: Queries PostgreSQL database using composite index `ix_vehicles_org_plate`.
-8. **Policy Evaluation**: Checks blacklist, watchlist, suspension status, and gate clearance rules.
-9. **Movement & Parking Execution**: Logs entry movement, sets presence to `INSIDE`, and allocates nearest parking bay.
-10. **Timeline & Telemetry**: Updates vehicle chronological dossier and refreshes real-time dashboard analytics.
-
----
-
-## 7. Major Features
-
-- 🎯 **Real Deep Neural ANPR**: Real YOLOv8 + EasyOCR pipeline (sub-35ms inference).
-- 🏢 **Multi-Tenant Boundary Isolation**: Cryptographically verified tenant scoping on every query.
-- 🛡️ **Intelligent Access Control**: Policy-driven gate clearance, blacklist, and watchlist enforcement.
-- 🅿️ **Smart Parking Management**: Dynamic bay assignment, occupancy tracking, and auto-release on exit.
-- ⏱️ **Unified Vehicle Timeline**: Full chronological ledger of scans, gate clearances, and security alerts.
-- 📹 **Multi-Camera Fleet Ingestion**: Camera health monitoring, FPS tracking, and fault isolation.
-- 🚨 **Security Alerts & Dossiers**: Automated alert rules, cooldown deduplication, and evidence preservation.
-- 📊 **Operational Telemetry**: Zero-fabrication KPIs (vehicles inside, throughput, occupancy %).
-- 📑 **Compliance & Audit Reporting**: RFC-4180 CSV export and immutable operator audit trail.
-
----
-
-## 8. AI / ANPR Perception Pipeline
-
-| Pipeline Stage | Technology | Operational Function |
-| :--- | :--- | :--- |
-| **Object Localization** | Ultralytics YOLOv8 Nano (`yolov8n.pt`) | Detects vehicle boundary and extracts plate ROI |
-| **Denoising** | OpenCV Bilateral Filter | Smooths surface texture while preserving sharp edges |
-| **Contrast Enhancement** | OpenCV CLAHE ($8 \times 8$ Grid) | Amplifies localized contrast under uneven lighting |
-| **Morphology** | Sobel Gradients & Thresholding | Highlights rectangular character strokes |
-| **Character Recognition** | EasyOCR (PyTorch CRAFT + CRNN) | Deep sequence character recognition |
-| **Syntax Post-Processing** | Python Regex Normalizer | Syntactic validation against motor vehicle standards |
-
----
-
-## 9. Vehicle Intelligence
-
-- Persistent vehicle dossiers containing owner, make, model, fuel type, classification, and registration status.
-- Category classification: `RESIDENT`, `COMMERCIAL`, `VISITOR`, `VIP`, `EMERGENCY`, `RESTRICTED`, `STAFF`.
-- Rapid normalized lookup supported by composite database indexing.
-
----
-
-## 10. Access Control & Policy Enforcement
-
-- Role-based policy rules mapped to specific gates and terminals.
-- Instant rejection and barrier lockout for `BLACKLISTED`, `SUSPENDED`, or `WATCHLIST` vehicles.
-- Manual bypass capabilities with mandatory operator justification logged to the audit ledger.
-
----
-
-## 11. Smart Parking Management
-
-- Multi-zone and multi-floor parking layout management.
-- Dynamic slot allocation matching vehicle categories (e.g., EV charging bays, VIP bays, visitor zones).
-- Automatic slot release triggered by outbound camera exit scans.
-
----
-
-## 12. Entry / Exit Intelligence & Presence Ledger
-
-- High-precision presence ledger maintaining the live roster of vehicles currently inside the premises.
-- Duration tracking calculating exact dwell time upon vehicle exit.
-- Ingress/egress throughput analytics by hourly intervals.
-
----
-
-## 13. Security Alerts & Anomaly Engine
-
-- Automated rule engine detecting:
-  - Access Denials
-  - Restricted / Blacklisted Vehicles
-  - Suspended Compliance Holds
-  - Active Watchlist Targets
-  - Repeated Access Denials within time window
-  - After-Hours Unauthorized Movements
-- 5-minute cooldown deduplication preventing alert flooding.
-- Full evidence dossier preserving optical snapshots, camera ID, and timeline data.
-
----
-
-## 14. Multi-Camera Architecture
-
-- Ingestion architecture supporting multiple camera nodes per gate terminal.
-- Bounded frame queues preventing frame buffer overflow.
-- Camera fault isolation: Single camera outage does not block or impair peer camera nodes.
-
----
-
-## 15. Operational Telemetry & Analytics
-
-- 100% computed, zero-fabrication real-time metrics.
-- Instant facility snapshot: vehicles inside, parking occupancy percentage, active cameras, and ANPR confidence.
-- Hourly throughput distribution charts.
-
----
-
-## 16. Technology Stack
-
-### Backend
-- **Framework**: FastAPI 0.110.0
-- **ASGI Server**: Uvicorn 0.28.0
-- **ORM**: SQLAlchemy 2.0.28
-- **Database Driver**: Psycopg2-binary 2.9.9
-- **Validation**: Pydantic v2 & Pydantic-Settings
-- **Security**: Bcrypt & PyJWT
-
-### AI & Perception
-- **Detector**: Ultralytics YOLOv8
-- **OCR Engine**: EasyOCR 1.7.0 (PyTorch)
-- **Computer Vision**: OpenCV 4.8.0
-- **Image Processing**: NumPy & Pillow
-
-### Frontend
-- **Framework**: React 19.2.8
-- **Build Tool**: Vite 8.2.0
-- **Styling**: Vanilla CSS & TailwindCSS v4
-- **Routing**: React Router DOM v7
-- **Icons**: Lucide React
-- **HTTP Client**: Axios
-
-### Database
-- **Primary**: PostgreSQL 16+
-- **Development Fallback**: SQLite 3
-
----
-
-## 17. Database Architecture & Indexing
-
-PlateGuard AI employs 17 composite indexes on high-frequency tables:
-
-- `ix_vehicles_org_plate` `(organization_id, normalized_plate)`
-- `ix_access_events_org_time` `(organization_id, timestamp)`
-- `ix_parking_slots_org_zone` `(organization_id, zone, floor)`
-- `ix_parking_events_org_time` `(organization_id, timestamp)`
-- `ix_entry_exit_org_time` `(organization_id, timestamp)`
-- `ix_vehicle_presence_org_inside` `(organization_id, is_inside)`
-- `ix_alerts_org_status_sev` `(organization_id, status, severity)`
-- `ix_audit_org_time` `(organization_id, timestamp)`
-
----
-
-## 18. Authentication & Security Hardening
-
-- **JWT Bearer Token Authentication**: Cryptographic token signature verification.
-- **Sliding-Window Rate Limiting**: In-memory rate limiting on `/login` (20 req/min), `/register` (10 req/min), and `/scan-image` (60 req/min).
-- **Binary Magic Byte Validation**: Rejects spoofed extensions; verifies exact file headers (JPEG, PNG, WEBP, BMP).
-- **Entity Size Ceiling**: Ingestion payloads exceeding 10MB rejected with `HTTP 413`.
-- **Correlation Tracking**: `X-Request-ID` middleware traces request lifecycles.
-- **Zero Credential Leaking**: Sanitized structured logging preventing password or secret leakage.
-
----
-
-## 19. REST API Architecture
-
-Full API reference is documented in [docs/API.md](docs/API.md).
-
-Key Route Groups:
-- `/api/v1/auth`: Authentication and role management.
-- `/api/v1/vehicles`: Vehicle CRUD and fast plate lookup.
-- `/api/v1/anpr`: Neural perception status and optical image scan.
-- `/api/v1/access`: Policy rules and clearance evaluation.
-- `/api/v1/parking`: Slot inventory, allocation, and release.
-- `/api/v1/entry-exit`: Movement tracking, presence, and timeline.
-- `/api/v1/cameras`: Fleet status, health, and telemetry.
-- `/api/v1/alerts`: Security incident triage and metric rollups.
-- `/api/v1/notifications`: In-app alert dispatching.
-- `/api/v1/audit`: Compliance action logs.
-- `/api/v1/telemetry`: Real-time facility KPI snapshot.
-- `/health`: Multi-component diagnostic probe.
-
----
-
-## 20. Installation
-
-### Clone Repository
-```bash
-git clone https://github.com/your-org/smartvehicle.git
-cd smartvehicle
-```
-
-### Install Backend Dependencies
-```bash
-pip install -r requirements.txt
-```
-
-### Install Frontend Dependencies
-```bash
-cd client
-npm install
-cd ..
+```text
+PlateGuard-AI-Recovery/
+├── client/                              # React 19 + Vite 8 + Tailwind CSS v4 Frontend
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── app/AppLayout.jsx        # Graphite sidebar shell, top header, notifications
+│   │   │   ├── auth/ProtectedRoute.jsx  # JWT & role-based route protection
+│   │   │   └── ui/                      # Standardized enterprise design system components
+│   │   ├── context/                     # AuthContext, ToastContext
+│   │   ├── pages/                       # Public pages, Login, Register
+│   │   │   └── app/                     # 14 PostgreSQL-connected console views (incl. /app/evaluation)
+│   │   └── services/                    # Axios/REST clients wired to FastAPI /api/v1/*
+│   └── package.json
+├── server/                              # FastAPI + SQLAlchemy + AI Backend
+│   ├── routes/                          # 15 versioned REST API routers (/api/v1/*)
+│   ├── services/                        # detector, ocr_engine, access_engine, parking_service,
+│   │                                    # entry_exit_service, camera_ingestion, security_service,
+│   │                                    # notification_service, evaluation_service, plate_utils
+│   ├── schemas/                         # Pydantic v2 schemas
+│   ├── utils/                           # JWT/bcrypt auth, sliding-window rate limiter
+│   ├── scripts/
+│   │   ├── cleanup_demo_data.py         # Safe FK-aware PostgreSQL backup & trial cleanup CLI
+│   │   ├── cleanup_evaluation_data.py   # Isolated eval_* dataset cleanup CLI
+│   │   ├── seed_evaluation_data.py      # Tagged multi-org evaluation seeder
+│   │   ├── seed_judging_demo.py         # Clearly labeled [DEMO] judging sandbox seeder
+│   │   ├── run_evaluation.py            # Reproducible Standard/Stress IEEE evaluation CLI
+│   │   └── run_benchmarks.py            # Legacy micro-benchmark runner
+│   ├── start_server.py                  # Windows-safe port/DB preflight Uvicorn launcher
+│   ├── tests/                           # 119 Pytest tests (99 across 6 core IEEE suites)
+│   ├── models.py                        # 16 SQLAlchemy models + composite indexes
+│   ├── database.py                      # PostgreSQL (psycopg2) engine + additive schema check
+│   ├── config.py                        # CWD-independent settings loader
+│   └── main.py                          # FastAPI app entrypoint & /health diagnostics
+├── docs/                                # Audit, Architecture, Traceability, Evaluation & Cleanup docs
+└── yolov8n.pt                           # YOLOv8 Nano weights
 ```
 
 ---
 
-## 21. Environment Setup
+## 5. Prerequisites & Installation
 
-Copy example templates to create active configuration files:
+### Prerequisites
+- **Python 3.12+** (with `ultralytics`, `easyocr`, `opencv-python`, `fastapi`, `sqlalchemy`, `psycopg2-binary`, `bcrypt`, `pyjwt`, `pytest`)
+- **Node.js 20+** and **npm**
+- **PostgreSQL 16+** running locally (configured in `server/.env`)
 
-```bash
-# Backend Environment
-cp .env.example .env
-
-# Frontend Environment
-cp client/.env.example client/.env
-```
-
----
-
-## 22. Database Setup & Initialization
-
-```bash
-# Initialize PostgreSQL schema and seed sample organizational data
-python -m server.seed
-```
-
----
-
-## 23. Running the Backend Server
-
-### Development Mode (with reload)
-```bash
-python -m uvicorn server.main:app --reload --host 0.0.0.0 --port 8000
-```
-
-### Production Mode (multi-worker)
-```bash
-uvicorn server.main:app --host 0.0.0.0 --port 8000 --workers 4
-```
-
-Interactive API Docs: `http://localhost:8000/docs`
+### Setup
+1. **Configure Backend Environment (`server/.env`):**
+   ```env
+   SERVER_HOST=0.0.0.0
+   SERVER_PORT=8000
+   CORS_ORIGINS=["http://localhost:5173","http://127.0.0.1:5173"]
+   DATABASE_URL=postgresql://postgres:<password>@localhost:5432/plateguard_db
+   JWT_SECRET_KEY=<your-secret-key>
+   AUTO_SEED_DEMO_DATA=False
+   ```
+2. **Install Dependencies (if setting up a fresh environment):**
+   ```powershell
+   pip install -r server/requirements.txt
+   cd client
+   npm install
+   ```
 
 ---
 
-## 24. Running the Frontend Application
+## 6. Running the Complete Application
 
-```bash
-cd client
+### 1. Start the FastAPI Backend
+```powershell
+cd E:\Projects\PlateGuard-AI-Recovery
+.\.venv\Scripts\Activate.ps1
+cd server
+python start_server.py
+```
+- API Docs (Swagger UI): `http://127.0.0.1:8000/docs`
+- Health Diagnostics: `http://127.0.0.1:8000/health`
+
+### 2. Start the React Frontend
+```powershell
+cd E:\Projects\PlateGuard-AI-Recovery\client
 npm run dev
 ```
+- Web Console: `http://localhost:5173`
 
-Web UI: `http://localhost:5173`
-
----
-
-## 25. Running Real AI ANPR Optical Scans
-
-Submit an image for real neural recognition:
-
-```bash
-curl -X POST http://localhost:8000/api/v1/anpr/scan-image \
-  -F "file=@sample_vehicle_plate.jpg"
-```
-
-Response includes detected plate, confidence score, bounding boxes, and execution latency.
-
----
-
-## 26. Testing & Quality Assurance
-
-### Run Complete Backend Test Suite (36 Tests)
-```bash
-python -m pytest server/tests -v
-```
-
-### Run Frontend Domain Test Suites (7 Suites, 100+ Assertions)
-```bash
-cd client
-node src/services/__tests__/vehicles.test.js
-node src/services/__tests__/access.test.js
-node src/services/__tests__/parking.test.js
-node src/services/__tests__/entryExit.test.js
-node src/services/__tests__/cameras.test.js
-node src/services/__tests__/security.test.js
-node src/services/__tests__/telemetry.test.js
-```
-
-### Run Linting & Production Build
-```bash
-cd client
+### 3. Production Frontend Build & Lint
+```powershell
+cd E:\Projects\PlateGuard-AI-Recovery\client
 npm run lint
 npm run build
 ```
 
 ---
 
-## 27. Performance Measurements (Audited)
+## 7. Database Cleanup Utility
 
-*All metrics measured under local runtime execution (x86_64 host):*
+To inspect, back up, and safely remove demo/trial records while preserving real organizations and administrator accounts:
+```powershell
+# Preview backup and trial classification (dry run)
+C:\Users\lakka\miniconda3\envs\plateguard\python.exe server/scripts/cleanup_demo_data.py --dry-run
 
-| Metric / Subsystem | Measured Result | Target |
-| :--- | :---: | :---: |
-| **Real AI ANPR Optical Scan** | **30.54 ms** avg | < 100 ms |
-| **Plate Database Lookup** | **19.94 ms** P95 | < 50 ms |
-| **Parking Stats & Inventory** | **17.53 ms** P95 | < 50 ms |
-| **Active Vehicles Inside Query** | **65.62 ms** P95 | < 100 ms |
-| **Camera Fleet Telemetry** | **14.52 ms** P95 | < 50 ms |
-| **Security Alerts Rollup** | **15.67 ms** P95 | < 50 ms |
-| **Operational Telemetry Snapshot** | **31.72 ms** P95 | < 50 ms |
-| **Bcrypt Password Hash** | **358.53 ms** | < 500 ms |
-| **Bcrypt Password Verify** | **402.80 ms** | < 500 ms |
-| **PyJWT Token Generation** | **6.95 ms** | < 10 ms |
+# Create SQL + JSON backups and remove confirmed demo rows
+C:\Users\lakka\miniconda3\envs\plateguard\python.exe server/scripts/cleanup_demo_data.py --execute
+```
+See [docs/DATABASE_CLEANUP.md](docs/DATABASE_CLEANUP.md) for backup and foreign-key deletion details.
 
 ---
 
-## 28. Project Directory Structure
+## 8. Key API Endpoints
 
-```
-smartvehicle/
-├── client/                     # React 19 + Vite Frontend
-│   ├── src/
-│   │   ├── components/         # UI & Layout components
-│   │   ├── pages/              # App views (Dashboard, Vehicles, Parking, etc.)
-│   │   ├── services/           # Axios domain API services
-│   │   │   └── __tests__/      # 7 Frontend unit test suites
-│   │   └── context/            # Auth & Toast context providers
-│   ├── package.json
-│   └── vite.config.js
-├── server/                     # FastAPI Backend
-│   ├── routes/                 # 13 REST API route modules
-│   ├── services/               # YOLO, EasyOCR, and domain services
-│   ├── schemas/                # Pydantic request/response schemas
-│   ├── utils/                  # Rate limiter, security helpers
-│   ├── tests/                  # 36 Pytest backend unit/integration tests
-│   ├── models.py               # SQLAlchemy ORM schemas & 17 indexes
-│   ├── database.py             # Database engine & fallback handler
-│   ├── config.py               # Pydantic Settings
-│   ├── seed.py                 # Database seeder
-│   └── main.py                 # FastAPI application entrypoint
-├── docs/                       # Comprehensive Technical Documentation
-│   ├── ARCHITECTURE.md         # System design & topology
-│   ├── API.md                  # REST API reference
-│   ├── METHODOLOGY.md          # Research & perception methodology
-│   ├── DEPLOYMENT.md           # Production operations guide
-│   ├── LIMITATIONS.md          # Environmental & hardware constraints
-│   └── TESTING.md              # Testing & QA manual
-├── requirements.txt            # Python dependencies
-├── PROJECT_NOTES.md            # Master project source of truth
-└── README.md                   # Master project README
+| Domain | Endpoints |
+|---|---|
+| **Auth & Users** | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `GET/POST /api/v1/users` |
+| **Organizations** | `GET/POST /api/v1/organizations`, `GET/PUT /api/v1/organizations/current`, `PATCH /api/v1/organizations/{id}/status` |
+| **Vehicles** | `GET/POST /api/v1/vehicles`, `GET/PUT/DELETE /api/v1/vehicles/{id}`, `GET /api/v1/vehicles/lookup/{plate}` |
+| **ANPR** | `GET /api/v1/anpr/status`, `POST /api/v1/anpr/scan-image`, `POST /api/v1/anpr/scan-and-process`, `GET /api/v1/anpr/history` |
+| **Access Control** | `GET/PUT /api/v1/access/policy`, `POST /api/v1/access/evaluate`, `GET /api/v1/access/events` |
+| **Entry & Exit** | `POST /api/v1/entry-exit/entry`, `POST /api/v1/entry-exit/exit`, `GET /api/v1/entry-exit/active`, `GET /api/v1/entry-exit/events`, `GET /api/v1/entry-exit/timeline/{plate}` |
+| **Smart Parking** | `GET/POST /api/v1/parking/areas`, `GET/POST /api/v1/parking/slots`, `PATCH /api/v1/parking/slots/{id}`, `GET /api/v1/parking/stats`, `POST /api/v1/parking/allocate`, `POST /api/v1/parking/release`, `GET/PUT /api/v1/parking/tariffs` |
+| **Cameras** | `GET/POST /api/v1/cameras`, `PUT/DELETE /api/v1/cameras/{id}`, `POST /api/v1/cameras/{id}/ingest-frame`, `POST /api/v1/cameras/{id}/simulate-burst`, `GET /api/v1/cameras/telemetry/summary` |
+| **Alerts & Notifications** | `GET/POST /api/v1/alerts`, `PATCH /api/v1/alerts/{id}/status`, `GET /api/v1/notifications`, `POST /api/v1/notifications/test-dispatch` |
+| **Telemetry & Reports** | `GET /health`, `GET /api/v1/telemetry/snapshot`, `/throughput`, `/feed`, `/analytics`, `GET /api/v1/reports/audit-logs`, `GET /api/v1/reports/export/csv` |
+| **IEEE Evaluation** | `GET /api/v1/evaluation/profiles`, `/latest`, `/runs`, `/status/{run_id}`, `POST /api/v1/evaluation/run`, `GET /api/v1/evaluation/report/{run_id}?format=json\|csv\|md` |
+
+---
+
+## 9. Testing & Verification
+
+Tests run in isolated temporary databases via `server/tests/conftest.py` so the active PostgreSQL database is never modified during test runs.
+
+```powershell
+cd E:\Projects\PlateGuard-AI-Recovery
+.\.venv\Scripts\python.exe -m pytest server\tests -v
 ```
 
----
-
-## 29. System Limitations
-
-1. **Optical Conditions**: Severe weather, extreme vertical camera angles (>45°), and low light degrade OCR confidence. Production 24/7 night operation requires IR illuminators.
-2. **Physical Gateways**: Edge-readiness is architectural; physical RTSP camera wiring and barrier relays require on-site deployment.
-3. **In-Memory Rate Limiting**: In-memory rate limiting operates per-instance; distributed clusters require shared Redis state.
-4. *See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for complete technical disclosure.*
-
----
-
-## 30. Future Enhancements
-
-- 🌙 Dedicated deep low-light image enhancement models.
-- ⚡ NVIDIA TensorRT / ONNX Runtime GPU acceleration.
-- 🔄 Cross-camera vehicle re-identification (ReID).
-- 📡 Native RTSP / WebRTC camera ingestion daemon.
-- 🗄️ Alembic automated database migrations.
-- 🌐 Distributed Redis rate limiting & pub/sub events.
+| Suite | File | Result |
+|---|---|---:|
+| Backend API | `server/tests/test_backend_api.py` | 12 / 12 passed |
+| ANPR Service | `server/tests/test_anpr.py` | 8 / 8 passed |
+| Camera Domain | `server/tests/test_camera_domain.py` | 25 / 25 passed |
+| Entry-Exit Domain | `server/tests/test_entry_exit_domain.py` | 25 / 25 passed |
+| Parking Domain | `server/tests/test_parking_domain.py` | 20 / 20 passed |
+| Access-Control Domain | `server/tests/test_access_control_domain.py` | 9 / 9 passed |
+| **IEEE 6-Suite Total** | — | **99 / 99 passed (0 skipped)** |
+| Security Hardening, CV Edge Cases & E2E | `test_phase12_hardening.py` + `test_e2e_integration.py` | 20 / 20 passed |
+| **Full Backend Suite Total** | — | **119 / 119 passed** |
 
 ---
 
-## 31. Research Positioning
+## 10. Performance Benchmarks (Reproducible)
 
-PlateGuard AI does not claim that ANPR, object detection, or OCR are novel standalone inventions. The primary contribution is the **vehicle-centric integration architecture** that transforms isolated neural detections into a continuous, persistent, multi-tenant operational workflow.
+Run reproducible multi-trial evaluations against live PostgreSQL (`localhost:5432/plateguard_db`) or trigger them directly from the **Research & Evaluation** page (`/app/evaluation`):
+```powershell
+.\.venv\Scripts\python.exe server\scripts\run_evaluation.py --profile standard
+.\.venv\Scripts\python.exe server\scripts\run_evaluation.py --profile stress
+```
+
+Measured on `Windows-11-10.0.26300-SP0` (Intel64 CPU, Python 3.12.16 `.venv`, PostgreSQL, CPU inference) in `eval_20261209_092640_f33ee7` (**Standard**, `20` ANPR / `30` API trials per endpoint) vs. historical values reported in the IEEE paper:
+
+| Metric | Historical Paper Value | Standard Measured (Client / Server P95) | Samples |
+|---|---:|---|---:|
+| AI pipeline mean latency | 30.54 ms | **423.25 ms** (`server mean 412.24 ms`) | 20 |
+| AI pipeline min / max | 14.19 / 62.11 ms | **353.84 / 502.78 ms** (`P95: 502.69 ms`) | 20 |
+| Plate lookup P95 | 19.94 ms | **14.21 ms** client / **6.95 ms** server | 30 |
+| Parking inventory P95 | 17.53 ms | **11.80 ms** client / **6.03 ms** server | 30 |
+| Active vehicle roster P95 | 65.62 ms | **11.94 ms** client / **6.03 ms** server | 30 |
+| Camera fleet telemetry P95 | 14.52 ms | **30.78 ms** client / **8.52 ms** server | 30 |
+| Security alerts P95 | 15.67 ms | **17.48 ms** client / **8.58 ms** server | 30 |
+| Operational telemetry snapshot P95 | 31.72 ms | **31.15 ms** client / **22.27 ms** server | 30 |
+
+Under the Stress profile (`eval_20261209_065042_a216c0`, `60` API trials/endpoint), all six server-side P95 values (`10.82 ms – 29.76 ms`) remained below the published paper baselines. See [IEEE Results Comparison](docs/IEEE_RESULTS_COMPARISON.md) and [Final Project Verification](docs/FINAL_PROJECT_VERIFICATION.md).
 
 ---
 
-## 32. Deployment Considerations
+## 11. Research Scope & Limitations
 
-- **Production Startup**: Use `uvicorn server.main:app --host 0.0.0.0 --port 8000 --workers 4`.
-- **Reverse Proxy**: Terminate TLS using Nginx or Caddy with rate limiting and gzip compression.
-- **Database**: Run managed PostgreSQL 16+ with automated daily backups.
-- *See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full deployment instructions.*
+- **Recognition Accuracy:** Optical recognition accuracy was not measured on a labeled benchmark dataset; only pipeline execution and latency were benchmarked.
+- **Night-Time Illumination:** Low-light and glare conditions require physical IR illumination and field evaluation.
+- **Physical RTSP & Gate Hardware:** Multi-camera bounded queues and sampling were validated in software test mode; physical RTSP IP camera feeds and relay barriers remain future deployment validation.
+- **External Notifications:** Email and webhook channels log locally (`LOGGED` / `NOT_CONFIGURED`) in development unless SMTP/webhook endpoints are configured, and are never falsely reported as `DELIVERED`.
 
 ---
 
-## License
+## 12. Technical Documentation
 
-PlateGuard AI is released under the MIT License.
+- [Implementation Audit](docs/IMPLEMENTATION_AUDIT.md)
+- [IEEE Requirement Traceability](docs/IEEE_REQUIREMENT_TRACEABILITY.md)
+- [System Architecture](docs/ARCHITECTURE.md)
+- [Testing, Benchmarks & Frontend Quality Report](docs/TESTING_AND_EVALUATION.md)
+- [Setup & Execution Guide](docs/SETUP_AND_EXECUTION.md)
+- [Judging Demo Runbook](docs/DEMO_RUNBOOK.md)
+- [Backend Startup & Verification](docs/BACKEND_STARTUP_AND_VERIFICATION.md)
+- [IEEE Paper Implementation Traceability](docs/IEEE_PAPER_IMPLEMENTATION_TRACEABILITY.md)
+- [IEEE Results Comparison](docs/IEEE_RESULTS_COMPARISON.md)
+- [Final File Change Register](docs/FINAL_FILE_CHANGE_REGISTER.md)
+- [Final Release Checklist](docs/FINAL_RELEASE_CHECKLIST.md)
+- [Final Verification Report](docs/FINAL_VERIFICATION_REPORT.md)
+- [Database Cleanup Guide](docs/DATABASE_CLEANUP.md)
+- [Research Methodology](docs/METHODOLOGY.md)
+- [API Reference](docs/API.md)
+- [System Limitations](docs/LIMITATIONS.md)

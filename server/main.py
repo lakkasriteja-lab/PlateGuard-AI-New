@@ -35,6 +35,7 @@ from routes import (
     audit_router,
     telemetry_router,
     report_router,
+    evaluation_router,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -50,8 +51,11 @@ async def lifespan(app: FastAPI):
     logger.info("Initializing PlateGuard AI Database & Schema...")
     try:
         init_db()
-        seed_database()
-        logger.info("Database schema initialized and baseline data seeded.")
+        if settings.AUTO_SEED_DEMO_DATA:
+            seed_database()
+            logger.info("Database schema initialized and baseline demo data seeded.")
+        else:
+            logger.info("Database schema initialized (AUTO_SEED_DEMO_DATA=False).")
     except Exception as e:
         logger.warning(f"Database initialization encountered an issue: {str(e)}")
     
@@ -86,6 +90,7 @@ async def correlation_and_access_logging_middleware(request: Request, call_next)
 
     duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
     response.headers["X-Request-ID"] = request_id
+    response.headers["X-Process-Time-Ms"] = str(duration_ms)
 
     # Structured access log without credential leakage
     logger.info(
@@ -101,7 +106,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Request-ID"],
+    expose_headers=["X-Request-ID", "X-Process-Time-Ms"],
 )
 
 # Include All Versioned API Routers (/api/v1/*)
@@ -119,6 +124,7 @@ app.include_router(audit_router)
 app.include_router(telemetry_router)
 app.include_router(report_router)
 app.include_router(anpr_router)
+app.include_router(evaluation_router)
 
 
 @app.get("/")
@@ -141,11 +147,13 @@ async def health_check():
     """
     from routes.anpr import detector, ocr_engine
 
+    detector.wait_until_ready(timeout=15.0)
+    ocr_engine.wait_until_ready(timeout=20.0)
     db_health = check_db_health()
     detector_ready = detector.is_ready
     ocr_ready = ocr_engine.is_ready
 
-    overall_status = "HEALTHY" if (db_health.get("connected") and detector_ready) else "DEGRADED"
+    overall_status = "HEALTHY" if (db_health.get("connected") and detector_ready and ocr_ready) else "DEGRADED"
 
     return {
         "status": overall_status,
@@ -157,17 +165,21 @@ async def health_check():
             "anpr_detector": {
                 "name": detector.model_name,
                 "ready": detector_ready,
+                "yolo_ready": detector.yolo_ready,
+                "opencv_ready": detector.opencv_ready,
                 "device": detector.get_device(),
             },
             "ocr_engine": {
                 "name": ocr_engine.engine_name,
                 "ready": ocr_ready,
+                "easyocr_ready": ocr_engine.easyocr_ready,
                 "device": ocr_engine.device,
             },
             "security": {
                 "rate_limiter": "ACTIVE",
                 "magic_byte_validation": "ACTIVE",
                 "correlation_id": "ACTIVE",
+                "tenant_isolation": "STRICT",
             },
         },
     }
@@ -175,6 +187,8 @@ async def health_check():
 
 if __name__ == "__main__":
     import uvicorn
-    print("[PlateGuard AI] Starting FastAPI Enterprise Backend on http://localhost:8000...")
-    uvicorn.run("main:app", host=settings.SERVER_HOST, port=settings.SERVER_PORT, reload=True)
+    host = settings.SERVER_HOST or "127.0.0.1"
+    port = settings.SERVER_PORT or 8000
+    print(f"[PlateGuard AI] Starting FastAPI Enterprise Backend on http://{host}:{port}...")
+    uvicorn.run(app, host=host, port=port, reload=False)
 

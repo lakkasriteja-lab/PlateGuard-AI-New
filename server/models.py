@@ -39,6 +39,9 @@ class Organization(Base):
     subscription_plan = Column(String(50), default="Pro")
     status = Column(String(20), default="active")
     contact_email = Column(String(255), nullable=True)
+    notification_email = Column(String(255), nullable=True)
+    webhook_url = Column(String(255), nullable=True)
+    timezone = Column(String(100), default="Asia/Kolkata")
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # Relationships
@@ -88,8 +91,13 @@ class Vehicle(Base):
     department = Column(String(100), default="General")
     category = Column(String(50), default="VISITOR")  # EMPLOYEE, VISITOR, RESIDENT, DELIVERY, SERVICE, EMERGENCY, VIP
     registration_status = Column(String(50), default="REGISTERED")  # REGISTERED, PENDING, INACTIVE
-    access_status = Column(String(50), default="ACTIVE")  # ACTIVE, SUSPENDED, RESTRICTED
-    classification = Column(String(50), default="VISITOR")  # WHITELIST, BLACKLIST, VISITOR, VIP
+    access_status = Column(String(50), default="ACTIVE")  # ACTIVE, SUSPENDED, RESTRICTED, WATCHLIST
+    classification = Column(String(50), default="VISITOR")  # WHITELIST, BLACKLIST, WATCHLIST, VISITOR, VIP
+    presence_state = Column(String(20), default="OUTSIDE")  # OUTSIDE, INSIDE
+    last_confidence = Column(Float, nullable=True)
+    recognition_metadata = Column(JSON, nullable=True)
+    last_seen_at = Column(DateTime, nullable=True)
+    last_camera_id = Column(String(50), nullable=True)
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -121,6 +129,10 @@ class AccessPolicy(Base):
     after_hours_restriction = Column(Boolean, default=False)
     start_hour = Column(Integer, default=6)
     end_hour = Column(Integer, default=22)
+    repeated_denial_threshold = Column(Integer, default=3)
+    repeated_denial_window_minutes = Column(Integer, default=30)
+    allowed_gates = Column(JSON, nullable=True)
+    require_registered_vehicle = Column(Boolean, default=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -267,6 +279,9 @@ class EntryExitEvent(Base):
     operator_id = Column(String(100), default="autonomous")
     operator_name = Column(String(150), default="ANPR System")
     is_duplicate_suppressed = Column(Boolean, default=False)
+    duration_minutes = Column(Integer, nullable=True)
+    dwell_seconds = Column(Integer, nullable=True)
+    entry_event_id = Column(String(50), nullable=True)
 
     __table_args__ = (
         Index("idx_entry_exit_org_time", "organization_id", "timestamp"),
@@ -326,6 +341,11 @@ class Camera(Base):
     total_frames_dropped = Column(Integer, default=0)
     total_recognitions = Column(Integer, default=0)
     avg_latency_ms = Column(Float, default=42.0)
+    queue_capacity = Column(Integer, default=10)
+    queue_depth = Column(Integer, default=0)
+    overflow_count = Column(Integer, default=0)
+    stale_frames_dropped = Column(Integer, default=0)
+    degraded_reason = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -347,7 +367,7 @@ class Alert(Base):
     organization_id = Column(String(50), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
     event_type = Column(String(100), nullable=False)  # WATCHLIST_VEHICLE, RESTRICTED_VEHICLE, ACCESS_DENIED, etc.
     severity = Column(String(20), default="MEDIUM")  # LOW, MEDIUM, HIGH, CRITICAL
-    status = Column(String(50), default="OPEN")  # OPEN, ACKNOWLEDGED, INVESTIGATING, RESOLVED, DISMISSED, ESCALATED
+    status = Column(String(50), default="NEW")  # NEW, ACKNOWLEDGED, RESOLVED, DISMISSED
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
     plate_number = Column(String(50), nullable=True)
@@ -355,6 +375,8 @@ class Alert(Base):
     gate_id = Column(String(100), nullable=True)
     camera_id = Column(String(50), nullable=True)
     evidence_data = Column(JSON, nullable=True)
+    occurrence_count = Column(Integer, default=1)
+    last_seen_at = Column(DateTime, default=datetime.utcnow)
     assigned_to = Column(String(150), nullable=True)
     investigation_notes = Column(Text, nullable=True)
     acknowledged_at = Column(DateTime, nullable=True)
@@ -405,4 +427,33 @@ class AuditEvent(Base):
 
     __table_args__ = (
         Index("idx_audit_org_time", "organization_id", "timestamp"),
+    )
+
+
+# ==============================================================================
+# 9. ANPR RECOGNITION EVENTS (Vehicle-Centric Optical Telemetry Ledger)
+# ==============================================================================
+class RecognitionEvent(Base):
+    __tablename__ = "recognition_events"
+
+    id = Column(String(50), primary_key=True, default=generate_uuid)
+    organization_id = Column(String(50), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    vehicle_id = Column(String(50), nullable=True)
+    camera_id = Column(String(50), nullable=True)
+    gate_id = Column(String(100), default="MAIN_GATE")
+    plate_number = Column(String(50), nullable=False)
+    normalized_plate = Column(String(50), nullable=False, index=True)
+    detection_confidence = Column(Float, default=0.0)
+    ocr_confidence = Column(Float, default=0.0)
+    overall_confidence = Column(Float, default=0.0)
+    inference_latency_ms = Column(Float, default=0.0)
+    no_plate_found = Column(Boolean, default=False)
+    device = Column(String(20), default="CPU")
+    source = Column(String(50), default="IMAGE_UPLOAD")
+    metadata_json = Column(JSON, nullable=True)
+    timestamp = Column(DateTime, default=datetime.utcnow, index=True)
+
+    __table_args__ = (
+        Index("idx_recognition_org_time", "organization_id", "timestamp"),
+        Index("idx_recognition_org_plate", "organization_id", "normalized_plate"),
     )

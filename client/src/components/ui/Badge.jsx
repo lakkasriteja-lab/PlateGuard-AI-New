@@ -1,30 +1,22 @@
 import React from 'react';
 
-/**
- * Reusable Badge component for status labels, AI indicators, and access flags.
- */
-export const Badge = ({
-  children,
-  variant = 'blue',
-  className = '',
-  ...props
-}) => {
-  const baseStyles = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full tracking-wide transition-colors duration-150 select-none';
-
+export const Badge = ({ children, variant = 'neutral', className = '', ...props }) => {
   const variants = {
-    blue: 'bg-[#146CFF]/15 text-[#60A5FA] border border-[#146CFF]/40',
-    cyan: 'bg-[#20D9FF]/15 text-[#20D9FF] border border-[#20D9FF]/40',
-    success: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30',
-    warning: 'bg-amber-500/15 text-amber-400 border border-amber-500/30',
-    danger: 'bg-rose-500/15 text-rose-400 border border-rose-500/30',
-    neutral: 'bg-slate-800/80 text-slate-300 border border-slate-700',
+    primary: 'bg-[#F0FDFA] text-[#0F766E] border-[#99F6E4]',
+    cyan: 'bg-[#F0FDFA] text-[#0F766E] border-[#99F6E4]',
+    secondary: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]',
+    success: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
+    warning: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+    danger: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
+    neutral: 'bg-[#F8FAFC] text-[#475569] border-[#CBD5E1]',
+    outline: 'bg-white text-[#475569] border-[#CBD5E1]',
   };
-
-  const variantStyle = variants[variant] || variants.blue;
 
   return (
     <span
-      className={`${baseStyles} ${variantStyle} ${className}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded border tracking-tight select-none ${
+        variants[variant] || variants.neutral
+      } ${className}`}
       {...props}
     >
       {children}

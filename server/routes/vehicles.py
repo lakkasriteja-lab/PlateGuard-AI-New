@@ -10,15 +10,10 @@ import re
 from database import get_db
 from models import Vehicle, User
 from schemas import VehicleCreate, VehicleUpdate, VehicleResponse
+from services.plate_utils import normalize_plate_string
 from utils.auth import get_current_user, require_roles, get_tenant_org_id
 
 router = APIRouter(prefix="/api/v1/vehicles", tags=["Vehicle Intelligence Registry"])
-
-
-def normalize_plate(plate: str) -> str:
-    if not plate:
-        return ""
-    return re.sub(r"[^A-Z0-9]", "", str(plate).upper())
 
 
 @router.get("", response_model=List[VehicleResponse])
@@ -27,6 +22,8 @@ async def list_vehicles(
     category: Optional[str] = None,
     classification: Optional[str] = None,
     access_status: Optional[str] = None,
+    vehicle_type: Optional[str] = None,
+    registration_status: Optional[str] = None,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     org_id: str = Depends(get_tenant_org_id),
@@ -40,7 +37,7 @@ async def list_vehicles(
     query = db.query(Vehicle).filter(Vehicle.organization_id == org_id)
 
     if search:
-        s_norm = normalize_plate(search)
+        s_norm = normalize_plate_string(search)
         search_pattern = f"%{search.strip()}%"
         query = query.filter(
             (Vehicle.plate_number.ilike(search_pattern)) |
@@ -60,6 +57,12 @@ async def list_vehicles(
     if access_status and access_status != "ALL":
         query = query.filter(Vehicle.access_status == access_status)
 
+    if vehicle_type and vehicle_type != "ALL":
+        query = query.filter(Vehicle.vehicle_type == vehicle_type)
+
+    if registration_status and registration_status != "ALL":
+        query = query.filter(Vehicle.registration_status == registration_status)
+
     return query.order_by(Vehicle.created_at.desc()).offset(offset).limit(limit).all()
 
 
@@ -72,7 +75,7 @@ async def lookup_vehicle_by_plate(
     """
     Instant optical plate lookup against the tenant's restricted registry.
     """
-    normalized = normalize_plate(plate_str)
+    normalized = normalize_plate_string(plate_str)
     vehicle = db.query(Vehicle).filter(
         Vehicle.organization_id == org_id,
         Vehicle.normalized_plate == normalized,
@@ -117,7 +120,7 @@ async def create_vehicle(
     """
     Register a new vehicle into the organization's vehicle directory.
     """
-    normalized = normalize_plate(req.plate_number)
+    normalized = normalize_plate_string(req.plate_number)
     
     # Check duplicate in same tenant
     existing = db.query(Vehicle).filter(
@@ -175,9 +178,9 @@ async def update_vehicle(
     if not vehicle:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehicle not found.")
 
-    update_data = req.dict(exclude_unset=True)
+    update_data = req.model_dump(exclude_unset=True)
     if "plate_number" in update_data and update_data["plate_number"]:
-        update_data["normalized_plate"] = normalize_plate(update_data["plate_number"])
+        update_data["normalized_plate"] = normalize_plate_string(update_data["plate_number"])
 
     for field, value in update_data.items():
         setattr(vehicle, field, value)

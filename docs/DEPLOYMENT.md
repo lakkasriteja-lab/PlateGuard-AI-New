@@ -137,21 +137,31 @@ Example JSON Response:
 ```json
 {
   "status": "HEALTHY",
-  "database": {
-    "status": "CONNECTED",
-    "engine": "sqlite",
-    "latency_ms": 1.25
-  },
-  "ai_engine": {
-    "yolo": "LOADED",
-    "easyocr": "READY",
-    "device": "cpu"
-  },
-  "security": {
-    "rate_limiting": "ACTIVE",
-    "magic_byte_validation": "ACTIVE",
-    "correlation_ids": "ACTIVE"
-  },
-  "timestamp": "2026-09-18T10:15:38.417Z"
+  "service": "plateguard-ai-backend",
+  "version": "1.0.0",
+  "components": {
+    "database": {
+      "connected": true,
+      "engine": "PostgreSQL",
+      "latency_ms": 1.27
+    },
+    "anpr_detector": {
+      "ready": true,
+      "yolo_ready": true,
+      "opencv_ready": true,
+      "device": "CPU"
+    },
+    "ocr_engine": {
+      "ready": true,
+      "easyocr_ready": true,
+      "device": "CPU"
+    },
+    "security": {
+      "rate_limiter": "ACTIVE",
+      "magic_byte_validation": "ACTIVE",
+      "correlation_id": "ACTIVE",
+      "tenant_isolation": "STRICT"
+    }
+  }
 }
 ```

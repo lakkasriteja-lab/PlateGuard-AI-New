@@ -1,10 +1,6 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 
-/**
- * Reusable Accessible Modal Dialog for PlateGuard AI
- * Features backdrop blur, keyboard ESC dismissal, size variants, header, body, and action footer.
- */
 export const Modal = ({
   isOpen,
   onClose,
@@ -18,16 +14,12 @@ export const Modal = ({
 }) => {
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
+      if (e.key === 'Escape' && isOpen) onClose();
     };
-
     if (isOpen) {
       document.body.style.overflow = 'hidden';
       window.addEventListener('keydown', handleKeyDown);
     }
-
     return () => {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
@@ -44,8 +36,6 @@ export const Modal = ({
     full: 'max-w-6xl',
   };
 
-  const sizeClass = sizes[size] || sizes.md;
-
   return (
     <div
       role="dialog"
@@ -53,49 +43,40 @@ export const Modal = ({
       aria-labelledby={title ? 'pg-modal-title' : undefined}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
     >
-      {/* Backdrop */}
       <div
         onClick={closeOnBackdrop ? onClose : undefined}
-        className="fixed inset-0 bg-black/75 backdrop-blur-md transition-opacity duration-200"
+        className="fixed inset-0 bg-[#0F172A]/45 backdrop-blur-[1px]"
       />
 
-      {/* Modal Card */}
       <div
-        className={`relative w-full ${sizeClass} bg-[#0D1D36] border border-[#20D9FF]/30 rounded-2xl shadow-2xl shadow-[#07152B]/90 overflow-hidden z-10 flex flex-col max-h-[90vh] text-left animate-in fade-in zoom-in-95 duration-200 ${className}`}
+        className={`relative w-full ${sizes[size] || sizes.md} bg-white border border-[#E2E6EC] rounded-lg shadow-xl overflow-hidden z-10 flex flex-col max-h-[90vh] text-left ${className}`}
       >
-        {/* Modal Header */}
         {(title || subtitle) && (
-          <div className="flex items-start justify-between p-5 border-b border-white/10 bg-[#07152B]/40">
+          <div className="flex items-start justify-between px-5 py-4 border-b border-[#E2E6EC] bg-[#F8FAFC]">
             <div className="flex flex-col gap-0.5 pr-6">
               {title && (
-                <h3 id="pg-modal-title" className="text-base font-bold text-[#F8FAFC]">
+                <h3 id="pg-modal-title" className="text-base font-semibold text-[#0F172A]">
                   {title}
                 </h3>
               )}
-              {subtitle && (
-                <p className="text-xs text-[#94A3B8]">{subtitle}</p>
-              )}
+              {subtitle && <p className="text-xs text-[#64748B]">{subtitle}</p>}
             </div>
 
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-[#94A3B8] hover:text-white hover:bg-white/10 transition-colors focus:outline-none focus:ring-2 focus:ring-[#20D9FF]"
+              className="p-1 rounded-md text-[#64748B] hover:text-[#0F172A] hover:bg-[#E2E6EC]/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] cursor-pointer"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        {/* Modal Body */}
-        <div className="p-5 sm:p-6 overflow-y-auto flex-1 text-sm text-[#F8FAFC]">
-          {children}
-        </div>
+        <div className="p-5 overflow-y-auto flex-1 text-sm text-[#0F172A]">{children}</div>
 
-        {/* Modal Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-3 p-4 px-6 border-t border-white/10 bg-[#07152B]/50">
+          <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 border-t border-[#E2E6EC] bg-[#F8FAFC]">
             {footer}
           </div>
         )}

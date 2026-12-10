@@ -217,7 +217,16 @@ def test_entry_exit_movement_and_presence():
     auth = client.post("/api/v1/auth/login", json={"email": "admin@nexus.ai", "password": "admin123"}).json()
     headers = {"Authorization": f"Bearer {auth['token']}", "X-Organization-ID": "org_nexus_01"}
 
-    plate = "TS 09 EE 7788"
+    plate = f"TS 09 EE {uuid.uuid4().hex[:4].upper()}"
+    norm_plate = plate.replace(" ", "").upper()
+
+    # Register vehicle first per IEEE vehicle-centric workflow
+    reg_res = client.post(
+        "/api/v1/vehicles",
+        json={"plate_number": plate, "owner_name": "Entry Exit Tester", "category": "EMPLOYEE", "classification": "WHITELIST"},
+        headers=headers,
+    )
+    assert reg_res.status_code == 201
 
     # Record Inbound Entry
     res_entry = client.post(
@@ -232,7 +241,7 @@ def test_entry_exit_movement_and_presence():
     res_active = client.get("/api/v1/entry-exit/active", headers=headers)
     assert res_active.status_code == 200
     active_plates = [v["normalized_plate"] for v in res_active.json()]
-    assert "TS09EE7788" in active_plates
+    assert norm_plate in active_plates
 
     # Record Outbound Exit
     res_exit = client.post(

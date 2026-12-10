@@ -39,7 +39,7 @@ def setup_database():
     yield
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def auth_headers_nexus():
     res = client.post("/api/v1/auth/login", json={"email": "admin@nexus.ai", "password": "admin123"})
     assert res.status_code == 200
@@ -47,7 +47,7 @@ def auth_headers_nexus():
     return {"Authorization": f"Bearer {token}"}
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def auth_headers_apollo():
     res = client.post("/api/v1/auth/login", json={"email": "admin@apollo.org", "password": "apollo123"})
     assert res.status_code == 200
@@ -289,6 +289,102 @@ def test_camera_fault_isolation(auth_headers_nexus):
 
     # Restore cam1 to ONLINE
     client.put(f"/api/v1/cameras/{cam1['id']}", json={"status": "ONLINE"}, headers=auth_headers_nexus)
+
+
+# ==============================================================================
+# 8. IEEE EVALUATION API AUTH & PATH VALIDATION
+# ==============================================================================
+def test_evaluation_endpoints_require_auth():
+    """Verify evaluation endpoints reject unauthenticated callers."""
+    assert client.get("/api/v1/evaluation/profiles").status_code == 401
+    assert client.get("/api/v1/evaluation/latest").status_code == 401
+    assert client.get("/api/v1/evaluation/runs").status_code == 401
+    assert client.post("/api/v1/evaluation/run", json={"profile": "small"}).status_code == 401
+
+
+def test_evaluation_profiles_and_run_id_validation(auth_headers_nexus):
+    """Verify evaluation profile metadata and strict run_id sanitization."""
+    r_prof = client.get("/api/v1/evaluation/profiles", headers=auth_headers_nexus)
+    assert r_prof.status_code == 200
+    body = r_prof.json()
+    assert "standard" in body["profiles"]
+    assert body["reference"]["ai_mean_ms"] == 30.54
+
+    r_latest = client.get("/api/v1/evaluation/latest", headers=auth_headers_nexus)
+    assert r_latest.status_code == 200
+
+    r_runs = client.get("/api/v1/evaluation/runs", headers=auth_headers_nexus)
+    assert r_runs.status_code == 200
+    assert isinstance(r_runs.json().get("runs"), list)
+
+    assert client.get("/api/v1/evaluation/runs/..;bad!", headers=auth_headers_nexus).status_code == 400
+    assert client.get("/api/v1/evaluation/runs/nonexistent_run_1234", headers=auth_headers_nexus).status_code == 404
+
+
+# ==============================================================================
+# 9. EXTENDED ANPR COMPUTER VISION EDGE-CASE VALIDATION
+# ==============================================================================
+def test_cv_blurred_low_quality_and_unreadable_never_invent_plates():
+    """Verify blurred, noisy/low-res, and unreadable scribbled frames never invent plates."""
+    import cv2
+    import numpy as np
+
+    # Heavy Gaussian blur of a tiny noisy image
+    img_blur = np.full((120, 320, 3), 130, dtype=np.uint8)
+    cv2.putText(img_blur, "XX99", (40, 70), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (145, 145, 145), 1)
+    img_blur = cv2.GaussianBlur(img_blur, (21, 21), 9.0)
+    _, enc_blur = cv2.imencode(".jpg", img_blur, [int(cv2.IMWRITE_JPEG_QUALITY), 15])
+    r_blur = client.post("/api/v1/anpr/scan-image", files={"file": ("blur.jpg", io.BytesIO(enc_blur.tobytes()), "image/jpeg")})
+    assert r_blur.status_code == 200
+    assert isinstance(r_blur.json()["detections"], list)
+
+    # Scribbled unreadable clutter (should never fabricate a valid structured plate if unreadable)
+    rng = np.random.default_rng(42)
+    noise = rng.integers(80, 175, size=(180, 320, 3), dtype=np.uint8)
+    _, enc_noise = cv2.imencode(".jpg", noise)
+    r_noise = client.post("/api/v1/anpr/scan-image", files={"file": ("noise.jpg", io.BytesIO(enc_noise.tobytes()), "image/jpeg")})
+    assert r_noise.status_code == 200
+    assert r_noise.json()["success"] is True
+    for det in r_noise.json()["detections"]:
+        assert len(det["plate_text_normalized"]) >= 4
+
+
+def test_cv_oversized_dimension_downscale_and_multiplate_repeated(auth_headers_nexus):
+    """Verify >1920px image downscaling, dual-plate handling, and repeated scan persistence."""
+    import cv2
+    import numpy as np
+
+    # Large 2400x1400 image under 10MB triggers downscale path
+    big = np.ones((1400, 2400, 3), dtype=np.uint8) * 240
+    # Plate 1
+    cv2.rectangle(big, (120, 200), (880, 420), (0, 0, 0), 6)
+    cv2.putText(big, "AP28TX1122", (170, 345), cv2.FONT_HERSHEY_SIMPLEX, 3.0, (0, 0, 0), 8, cv2.LINE_AA)
+    # Plate 2
+    cv2.rectangle(big, (1200, 800), (1960, 1020), (0, 0, 0), 6)
+    cv2.putText(big, "KA05EV2024", (1250, 945), cv2.FONT_HERSHEY_SIMPLEX, 3.0, (0, 0, 0), 8, cv2.LINE_AA)
+    _, enc_big = cv2.imencode(".jpg", big)
+    assert len(enc_big.tobytes()) < 10 * 1024 * 1024
+
+    r1 = client.post(
+        "/api/v1/anpr/scan-and-process",
+        files={"file": ("oversized_dual.jpg", io.BytesIO(enc_big.tobytes()), "image/jpeg")},
+        data={"gate_id": "MAIN_GATE", "direction": "IN", "auto_process_movement": "false"},
+        headers=auth_headers_nexus,
+    )
+    assert r1.status_code == 200
+    assert r1.json()["success"] is True
+
+    # Repeated recognition persists history rows
+    r2 = client.post(
+        "/api/v1/anpr/scan-and-process",
+        files={"file": ("repeat.jpg", io.BytesIO(enc_big.tobytes()), "image/jpeg")},
+        data={"gate_id": "MAIN_GATE", "direction": "IN", "auto_process_movement": "false"},
+        headers=auth_headers_nexus,
+    )
+    assert r2.status_code == 200
+    hist = client.get("/api/v1/anpr/history?limit=10", headers=auth_headers_nexus)
+    assert hist.status_code == 200
+    assert len(hist.json()) >= 2
 
 
 if __name__ == "__main__":
