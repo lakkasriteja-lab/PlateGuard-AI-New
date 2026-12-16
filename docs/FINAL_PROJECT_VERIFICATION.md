@@ -48,31 +48,32 @@
 
 ## 4. IEEE Reference Comparison Summary
 
-Reference Run IDs: `eval_20261209_064817_76022b` (`standard`, `n=20/30`) and `eval_20261209_065042_a216c0` (`stress`, `n=40/60`).
+Reference Run IDs: `eval_20261215_184024_793fc6` (`standard` post-optimization, `n=20/30`), `eval_20261209_092640_f33ee7` (`standard` pre-optimization), and `eval_20261209_065042_a216c0` (`stress`, `n=40/60`).
 
-- **AI Pipeline (`CPU` vs Paper Reference):** Mean `549.37 ms` (Min `439.88 ms`, Max `814.48 ms`, P95 `813.64 ms`) under Standard vs paper `30.54 ms / 14.19 ms / 62.11 ms` (`Above reference` — full CPU YOLOv8n + EasyOCR CRNN execution). Stress Mean `773.33 ms`.
+- **AI Pipeline (`CPU` vs Paper Reference):** Mean `480.59 ms` (Min `443.78 ms`, Median `469.91 ms`, Max `514.41 ms`, P95 `510.15 ms`, server mean `466.67 ms`) under Standard vs paper `30.54 ms / 14.19 ms / 62.11 ms` (`Above reference` — full CPU YOLOv8n + EasyOCR CRAFT+CRNN execution). Stress Mean `773.33 ms`.
 - **Backend API P95 (`PostgreSQL`, Standard `n=30` Client / Server P95 vs Paper P95):**
-  - Plate lookup: `22.14 ms` client / `6.70 ms` server vs `19.94 ms` (`Within reference`)
-  - Parking inventory: `24.83 ms` client / `11.86 ms` server vs `17.53 ms` (`Above reference` client, below server)
-  - Active vehicle roster: `27.43 ms` client / `11.20 ms` server vs `65.62 ms` (`Below reference`)
-  - Camera fleet telemetry: `30.53 ms` client / `13.88 ms` server vs `14.52 ms` (`Above reference` client, below server)
-  - Security alerts & metrics: `21.45 ms` client / `9.61 ms` server vs `15.67 ms` (`Above reference` client, below server)
-  - Operational telemetry snapshot: `47.35 ms` client / `34.46 ms` server vs `31.72 ms` (`Above reference`; under Stress `n=60`, server P95 measured `29.76 ms`)
-- **6 IEEE Test Suites:** `99 / 99` PASS (`Backend API 12`, `ANPR 8`, `Camera 25`, `Entry-Exit 25`, `Parking 20`, `Access-Control 9`), `0` failed, `0` skipped.
+  - Plate lookup: `19.97 ms` client / `8.21 ms` server vs `19.94 ms` (`Within reference`)
+  - Parking inventory: `24.06 ms` client / `8.62 ms` server vs `17.53 ms` (`Above reference` client, below server)
+  - Active vehicle roster: `20.90 ms` client / `12.50 ms` server vs `65.62 ms` (`Below reference`)
+  - Camera fleet telemetry: `16.74 ms` client / `9.80 ms` server vs `14.52 ms` (`Above reference` client, below server)
+  - Security alerts & metrics: `13.52 ms` client / `6.42 ms` server vs `15.67 ms` (`Within/Below reference`)
+  - Operational telemetry snapshot: `44.02 ms` client / `32.65 ms` server vs `31.72 ms` (`Above reference`; median `24.04 ms`)
+- **`bcrypt` Cost:** Hash `360.97 ms`, Verify `351.46 ms` vs paper `358.53 / 402.80 ms` (`Within/Below reference`).
+- **6 IEEE Test Suites:** `99 / 99` PASS (`Backend API 12`, `ANPR 8`, `Camera 25`, `Entry-Exit 25`, `Parking 20`, `Access-Control 9`), `0` failed, `0` skipped; Full suite `122 / 122` PASS (`34.01 s`).
 - **E2E Lifecycle Scenario:** `PASS` (`8 / 8` steps).
 
 ---
 
 ## 5. Safe Data Cleanup Verification
 
-- **Latest PostgreSQL Backup:** `database-backups/plateguard_pg_backup_20261209_135625.{sql,json}`
+- **Latest PostgreSQL Backup:** `database-backups/plateguard_pg_backup_20261216_001212.{sql,json}`
 - **Evaluation Orgs Remaining (`eval_*`):** `0` (`cleanup_evaluation_data.py` -> `{'deleted_orgs': 0, 'tables': {}}`)
 - **Preserved Records:**
-  - Organization: `06fdbec3-9a3c-48b9-88f3-4e62f0c2e173` (`Vardhaman College of engineering`)
+  - Organization: `06fdbec3-9a3c-48b9-88f3-4e62f0c2e173` (`Vardhaman College of engineering`) — `0` mixed demo rows
   - Admin User: `cos.5467423.9@gmail.com` (`Lakka Sriteja`)
   - Super Admin: `superadmin@plateguard.ai` (`System Overseer`)
   - Access Policy: `1` genuine policy for `Vardhaman College of engineering`
-- **Operational Tables After Cleanup:** `0` rows across `vehicles`, `entry_exit_events`, `vehicle_presence`, `parking_areas`, `parking_slots`, `parking_tariffs`, `parking_events`, `cameras`, `alerts`, `notifications`, `audit_events`, `access_events`, `recognition_events`.
+- **Isolated `[DEMO]` Judging Sandbox (`org_demo_judging`):** `5` vehicles (`1` active inside, `1` exited, `3` denial policies + `3x` unknown), `8` parking slots (`1` occupied, `1` reserved, `1` out-of-service), `2` cameras, `5` open alerts, `9` audit logs, `11` notifications (`0` orphans; removable via `cleanup_demo_data.py --execute`).
 
 ---
 

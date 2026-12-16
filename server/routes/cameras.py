@@ -5,6 +5,7 @@ PlateGuard AI — Edge Camera Fleet & Multi-Camera Ingestion Routes
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -15,6 +16,21 @@ from services.entry_exit_service import EntryExitService
 from utils.auth import get_current_user, get_tenant_org_id, require_roles
 
 router = APIRouter(prefix="/api/v1/cameras", tags=["Edge Camera Fleet & Streams"])
+
+_CAMERA_TELEM_SQL = text(
+    "SELECT COUNT(id), "
+    "COALESCE(SUM(CASE WHEN status = 'ONLINE' THEN 1 ELSE 0 END), 0), "
+    "COALESCE(SUM(CASE WHEN status = 'OFFLINE' THEN 1 ELSE 0 END), 0), "
+    "COALESCE(SUM(CASE WHEN status = 'DEGRADED' THEN 1 ELSE 0 END), 0), "
+    "COALESCE(SUM(CASE WHEN status = 'STOPPED' THEN 1 ELSE 0 END), 0), "
+    "COALESCE(SUM(total_frames_received), 0), "
+    "COALESCE(SUM(total_frames_processed), 0), "
+    "COALESCE(SUM(total_frames_dropped), 0), "
+    "COALESCE(SUM(overflow_count), 0), "
+    "COALESCE(SUM(total_recognitions), 0), "
+    "AVG(avg_latency_ms) "
+    "FROM cameras WHERE organization_id = :org"
+)
 
 
 class CameraFrameIngestRequest(BaseModel):
@@ -42,32 +58,20 @@ async def get_camera_telemetry(
     org_id: str = Depends(get_tenant_org_id),
     db: Session = Depends(get_db),
 ):
-    cameras = db.query(Camera).filter(Camera.organization_id == org_id).all()
-    total = len(cameras)
-    online = sum(1 for c in cameras if c.status == "ONLINE")
-    offline = sum(1 for c in cameras if c.status == "OFFLINE")
-    degraded = sum(1 for c in cameras if c.status == "DEGRADED")
-    stopped = sum(1 for c in cameras if c.status == "STOPPED")
-
-    total_frames = sum(c.total_frames_received or 0 for c in cameras)
-    total_processed = sum(c.total_frames_processed or 0 for c in cameras)
-    total_dropped = sum(c.total_frames_dropped or 0 for c in cameras)
-    total_overflows = sum(c.overflow_count or 0 for c in cameras)
-    total_recs = sum(c.total_recognitions or 0 for c in cameras)
-    avg_latency = round(sum(c.avg_latency_ms or 0.0 for c in cameras) / total, 1) if total > 0 else 0.0
-
+    row = db.execute(_CAMERA_TELEM_SQL, {"org": org_id}).one()
+    total = int(row[0] or 0)
     return {
         "totalCameras": total,
-        "camerasOnline": online,
-        "camerasOffline": offline,
-        "camerasDegraded": degraded,
-        "camerasStopped": stopped,
-        "totalFramesReceived": total_frames,
-        "totalFramesProcessed": total_processed,
-        "totalFramesDropped": total_dropped,
-        "totalOverflowEvents": total_overflows,
-        "totalRecognitions": total_recs,
-        "averageInferenceLatency": avg_latency,
+        "camerasOnline": int(row[1] or 0),
+        "camerasOffline": int(row[2] or 0),
+        "camerasDegraded": int(row[3] or 0),
+        "camerasStopped": int(row[4] or 0),
+        "totalFramesReceived": int(row[5] or 0),
+        "totalFramesProcessed": int(row[6] or 0),
+        "totalFramesDropped": int(row[7] or 0),
+        "totalOverflowEvents": int(row[8] or 0),
+        "totalRecognitions": int(row[9] or 0),
+        "averageInferenceLatency": round(float(row[10] or 0.0), 1) if total > 0 else 0.0,
     }
 
 

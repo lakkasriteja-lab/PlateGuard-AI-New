@@ -19,9 +19,9 @@
 | 9 | Parking allocation and release verified | **PASS** | `EMERGENCY > ACCESSIBLE > EV > VIP > STAFF > STANDARD` priority verified (`D-EV-01` occupied, `D-VIP-01` allocated & released, `D-RES-01` & `D-OOS-01` skipped). |
 | 10 | Camera workflows verified | **PARTIAL** | `25/25` `test_camera_domain.py` PASS (sampling, bounded queues, stale drops, overflow, fault isolation, recovery); validated in **Software Test Mode** without physical RTSP cameras (Paper Sec. VI-D). |
 | 11 | Multi-tenant isolation verified | **PASS** | Cross-organization vehicle/access/parking/alert queries strictly isolated (`404` on cross-tenant lookup of overlapping plates). |
-| 12 | All automated tests executed and reconciled | **PASS** | `119 / 119` tests passed in `.venv` (`99 / 99` across the 6 IEEE paper suites + `20` hardening, CV edge-case, eval API, and E2E tests), `0` failed, `0` skipped. |
-| 13 | Evaluation measurements generated from real runs | **PASS** | Real `.venv` Standard run `eval_20261209_092640_f33ee7` saved raw trial samples, min/max/mean/median/P95, `bcrypt` latency, `99/99` suite results, and `8/8` E2E probe. |
-| 14 | Trial/demo data safely prepared | **PASS** | PostgreSQL backed up (`150435` & `150456`); genuine org `Vardhaman College of engineering` preserved untouched; isolated `[DEMO]` judging sandbox seeded in `org_demo_judging`. |
+| 12 | All automated tests executed and reconciled | **PASS** | `122 / 122` tests passed in `.venv` (`34.01 s`, plus all `6` IEEE suites verified independently `99/99` PASS), `0` failed, `0` skipped. |
+| 13 | Evaluation measurements generated from real runs | **PASS** | Real `.venv` post-optimization Standard run `eval_20261215_184024_793fc6` saved raw trial samples, min/max/mean/median/P95, `bcrypt` latency (`360.97 / 351.46 ms`), `99/99` suite results, and `8/8` E2E probe. |
+| 14 | Trial/demo data safely prepared | **PASS** | PostgreSQL backed up (`150435`, `150456`, `20261216_001212`); genuine org `Vardhaman College of engineering` preserved untouched; isolated `[DEMO]` judging sandbox seeded in `org_demo_judging`. |
 | 15 | No critical application errors | **PASS** | Zero backend startup exceptions, zero runtime 500s across live API verification, zero lint errors. |
 | 16 | No broken frontend actions | **PASS** | Audited all `14` console views and `14` service clients against backend OpenAPI (`67` paths) — zero dead/mock handlers; note live interactive GUI click-through via Chrome DevTools MCP remains `BLOCKED` by environment tooling. |
 | 17 | Documentation complete | **PASS** | `README.md`, `SETUP_AND_EXECUTION.md`, `IEEE_PAPER_IMPLEMENTATION_TRACEABILITY.md`, `IEEE_RESULTS_COMPARISON.md`, `BACKEND_STARTUP_AND_VERIFICATION.md` updated/verified. |
@@ -33,7 +33,7 @@
 
 ## Overall Release Gate Assessment
 
-- **Code, Database, AI Pipeline, Automated Tests (`119/119`), Benchmarks & Demo Readiness:** **READY FOR DEMONSTRATION & IEEE EVALUATION**
+- **Code, Database, AI Pipeline, Automated Tests (`122/122`), Benchmarks & Demo Readiness:** **READY WITH DOCUMENTED LIMITATIONS**
 - **Disclosed Constraints (`BLOCKED` / `PARTIAL`):**
   1. **Interactive GUI Chrome DevTools Automation (`BLOCKED`):** `chrome_devtools` MCP was not connected in this agent environment; perform a quick manual walkthrough of `/login` and `/app/*` in Chrome using `docs/DEMO_RUNBOOK.md` prior to stage presentation.
   2. **IEEE Paper Preserved Scope (`PARTIAL` / Future Work):** No labeled ANPR accuracy dataset, no physical RTSP/IR night-time camera hardware, and local development notifications log `EMAIL`/`WEBHOOK` unless real SMTP/webhook secrets are configured.

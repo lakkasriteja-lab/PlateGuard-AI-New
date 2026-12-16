@@ -218,8 +218,8 @@ cd E:\Projects\PlateGuard-AI-Recovery
 | Parking Domain | `server/tests/test_parking_domain.py` | 20 / 20 passed |
 | Access-Control Domain | `server/tests/test_access_control_domain.py` | 9 / 9 passed |
 | **IEEE 6-Suite Total** | — | **99 / 99 passed (0 skipped)** |
-| Security Hardening, CV Edge Cases & E2E | `test_phase12_hardening.py` + `test_e2e_integration.py` | 20 / 20 passed |
-| **Full Backend Suite Total** | — | **119 / 119 passed** |
+| Security Hardening, CV, Concurrency & E2E | `test_phase12_hardening.py` + `test_e2e_integration.py` | 23 / 23 passed |
+| **Full Backend Suite Total** | — | **122 / 122 passed** |
 
 ---
 
@@ -231,20 +231,21 @@ Run reproducible multi-trial evaluations against live PostgreSQL (`localhost:543
 .\.venv\Scripts\python.exe server\scripts\run_evaluation.py --profile stress
 ```
 
-Measured on `Windows-11-10.0.26300-SP0` (Intel64 CPU, Python 3.12.16 `.venv`, PostgreSQL, CPU inference) in `eval_20261209_092640_f33ee7` (**Standard**, `20` ANPR / `30` API trials per endpoint) vs. historical values reported in the IEEE paper:
+Measured on `Windows-11-10.0.26300-SP0` (Intel64 CPU, Python 3.12.16 `.venv`, PostgreSQL, CPU inference) in `eval_20261215_184024_793fc6` (**Standard**, `20` ANPR / `30` API trials per endpoint) vs. historical values reported in the IEEE paper:
 
 | Metric | Historical Paper Value | Standard Measured (Client / Server P95) | Samples |
 |---|---:|---|---:|
-| AI pipeline mean latency | 30.54 ms | **423.25 ms** (`server mean 412.24 ms`) | 20 |
-| AI pipeline min / max | 14.19 / 62.11 ms | **353.84 / 502.78 ms** (`P95: 502.69 ms`) | 20 |
-| Plate lookup P95 | 19.94 ms | **14.21 ms** client / **6.95 ms** server | 30 |
-| Parking inventory P95 | 17.53 ms | **11.80 ms** client / **6.03 ms** server | 30 |
-| Active vehicle roster P95 | 65.62 ms | **11.94 ms** client / **6.03 ms** server | 30 |
-| Camera fleet telemetry P95 | 14.52 ms | **30.78 ms** client / **8.52 ms** server | 30 |
-| Security alerts P95 | 15.67 ms | **17.48 ms** client / **8.58 ms** server | 30 |
-| Operational telemetry snapshot P95 | 31.72 ms | **31.15 ms** client / **22.27 ms** server | 30 |
+| AI pipeline mean latency | 30.54 ms | **480.59 ms** (`server mean 466.67 ms`) | 20 |
+| AI pipeline min / max | 14.19 / 62.11 ms | **443.78 / 514.41 ms** (`P95: 510.15 ms`) | 20 |
+| Plate lookup P95 | 19.94 ms | **19.97 ms** client / **8.21 ms** server | 30 |
+| Parking inventory P95 | 17.53 ms | **24.06 ms** client / **8.62 ms** server | 30 |
+| Active vehicle roster P95 | 65.62 ms | **20.90 ms** client / **12.50 ms** server | 30 |
+| Camera fleet telemetry P95 | 14.52 ms | **16.74 ms** client / **9.80 ms** server | 30 |
+| Security alerts P95 | 15.67 ms | **13.52 ms** client / **6.42 ms** server | 30 |
+| Operational telemetry snapshot P95 | 31.72 ms | **44.02 ms** client / **32.65 ms** server | 30 |
+| `bcrypt` hash / verify | 358.53 / 402.80 ms | **360.97 / 351.46 ms** | 1 |
 
-Under the Stress profile (`eval_20261209_065042_a216c0`, `60` API trials/endpoint), all six server-side P95 values (`10.82 ms – 29.76 ms`) remained below the published paper baselines. See [IEEE Results Comparison](docs/IEEE_RESULTS_COMPARISON.md) and [Final Project Verification](docs/FINAL_PROJECT_VERIFICATION.md).
+See [Baseline Before Repair](docs/BASELINE_BEFORE_REPAIR.md), [IEEE Results Comparison](docs/IEEE_RESULTS_COMPARISON.md), and [Final Verification Report](docs/FINAL_VERIFICATION_REPORT.md) for the complete Before-and-After Scorecard.
 
 ---
 
@@ -263,6 +264,7 @@ Under the Stress profile (`eval_20261209_065042_a216c0`, `60` API trials/endpoin
 - [IEEE Requirement Traceability](docs/IEEE_REQUIREMENT_TRACEABILITY.md)
 - [System Architecture](docs/ARCHITECTURE.md)
 - [Testing, Benchmarks & Frontend Quality Report](docs/TESTING_AND_EVALUATION.md)
+- [Baseline Before Repair](docs/BASELINE_BEFORE_REPAIR.md)
 - [Setup & Execution Guide](docs/SETUP_AND_EXECUTION.md)
 - [Judging Demo Runbook](docs/DEMO_RUNBOOK.md)
 - [Backend Startup & Verification](docs/BACKEND_STARTUP_AND_VERIFICATION.md)

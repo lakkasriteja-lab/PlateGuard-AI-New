@@ -7,12 +7,21 @@ Skips OCCUPIED, RESERVED, and OUT_OF_SERVICE slots.
 
 from datetime import datetime
 from typing import Optional
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from models import ParkingArea, ParkingEvent, ParkingSlot, ParkingTariff, Vehicle
 from services.plate_utils import normalize_plate_string
 
 PRIORITY_ORDER = ["EMERGENCY", "ACCESSIBLE", "EV", "VIP", "STAFF", "STANDARD"]
+
+_PARKING_STATS_SQL = text(
+    "SELECT COALESCE(NULLIF(UPPER(slot_type), ''), 'STANDARD') AS st, "
+    "UPPER(status) AS s, COUNT(*) AS c "
+    "FROM parking_slots "
+    "WHERE organization_id = :org "
+    "GROUP BY 1, 2"
+)
 
 
 class ParkingService:
@@ -125,6 +134,8 @@ class ParkingService:
         )
         if parking_area_id:
             slots_query = slots_query.filter(ParkingSlot.parking_area_id == parking_area_id)
+        if getattr(getattr(db.bind, "dialect", None), "name", "") == "postgresql":
+            slots_query = slots_query.with_for_update(skip_locked=True)
 
         available_slots = slots_query.all()
         selected_slot = ParkingService.select_priority_slot(
@@ -267,24 +278,43 @@ class ParkingService:
 
     @staticmethod
     def get_stats(db: Session, organization_id: str) -> dict:
-        slots = db.query(ParkingSlot).filter(ParkingSlot.organization_id == organization_id).all()
-        total = len(slots)
-        occupied = sum(1 for s in slots if s.status == "OCCUPIED")
-        available = sum(1 for s in slots if s.status == "AVAILABLE")
-        reserved = sum(1 for s in slots if s.status == "RESERVED")
-        out_of_service = sum(1 for s in slots if s.status == "OUT_OF_SERVICE")
-        occupancy_rate = round((occupied / total * 100), 1) if total > 0 else 0.0
+        rows = db.execute(_PARKING_STATS_SQL, {"org": organization_id}).fetchall()
 
-        by_class = {}
-        for cls_name in PRIORITY_ORDER:
-            cls_slots = [s for s in slots if (s.slot_type or "STANDARD").upper() == cls_name]
-            by_class[cls_name] = {
-                "total": len(cls_slots),
-                "occupied": sum(1 for s in cls_slots if s.status == "OCCUPIED"),
-                "available": sum(1 for s in cls_slots if s.status == "AVAILABLE"),
-                "reserved": sum(1 for s in cls_slots if s.status == "RESERVED"),
-                "outOfService": sum(1 for s in cls_slots if s.status == "OUT_OF_SERVICE"),
+        by_class = {
+            cls_name: {
+                "total": 0,
+                "occupied": 0,
+                "available": 0,
+                "reserved": 0,
+                "outOfService": 0,
             }
+            for cls_name in PRIORITY_ORDER
+        }
+        total = occupied = available = reserved = out_of_service = 0
+        for st, s, c in rows:
+            cnt = int(c or 0)
+            total += cnt
+            bucket = by_class.get(st)
+            if bucket is not None:
+                bucket["total"] += cnt
+            if s == "OCCUPIED":
+                occupied += cnt
+                if bucket is not None:
+                    bucket["occupied"] += cnt
+            elif s == "AVAILABLE":
+                available += cnt
+                if bucket is not None:
+                    bucket["available"] += cnt
+            elif s == "RESERVED":
+                reserved += cnt
+                if bucket is not None:
+                    bucket["reserved"] += cnt
+            elif s == "OUT_OF_SERVICE":
+                out_of_service += cnt
+                if bucket is not None:
+                    bucket["outOfService"] += cnt
+
+        occupancy_rate = round((occupied / total * 100), 1) if total > 0 else 0.0
 
         return {
             "totalSlots": total,

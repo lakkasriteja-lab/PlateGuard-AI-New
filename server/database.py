@@ -148,3 +148,13 @@ def _ensure_additive_columns():
             existing_cols = {c["name"] for c in insp.get_columns(table)}
             if column not in existing_cols:
                 conn.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{column}" {col_type}'))
+
+        composite_indexes = [
+            ("idx_parking_slots_org_type_status", "parking_slots", "organization_id, slot_type, status"),
+            ("idx_entry_exit_org_type_time", "entry_exit_events", "organization_id, movement_type, timestamp"),
+            ("idx_access_org_dec_time", "access_events", "organization_id, decision, timestamp"),
+            ("idx_recognition_org_nop_time", "recognition_events", "organization_id, no_plate_found, timestamp"),
+        ]
+        for idx_name, tbl_name, cols_sql in composite_indexes:
+            if insp.has_table(tbl_name):
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS {idx_name} ON {tbl_name} ({cols_sql})"))

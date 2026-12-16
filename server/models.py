@@ -163,6 +163,7 @@ class AccessEvent(Base):
     __table_args__ = (
         Index("idx_access_org_time", "organization_id", "timestamp"),
         Index("idx_access_org_plate", "organization_id", "normalized_plate"),
+        Index("idx_access_org_dec_time", "organization_id", "decision", "timestamp"),
     )
 
 
@@ -209,6 +210,7 @@ class ParkingSlot(Base):
     __table_args__ = (
         Index("idx_parking_slots_org_status", "organization_id", "status"),
         Index("idx_parking_slots_area_status", "parking_area_id", "status"),
+        Index("idx_parking_slots_org_type_status", "organization_id", "slot_type", "status"),
     )
 
     # Relationship
@@ -286,6 +288,7 @@ class EntryExitEvent(Base):
     __table_args__ = (
         Index("idx_entry_exit_org_time", "organization_id", "timestamp"),
         Index("idx_entry_exit_org_plate", "organization_id", "normalized_plate"),
+        Index("idx_entry_exit_org_type_time", "organization_id", "movement_type", "timestamp"),
     )
 
 
@@ -456,4 +459,5 @@ class RecognitionEvent(Base):
     __table_args__ = (
         Index("idx_recognition_org_time", "organization_id", "timestamp"),
         Index("idx_recognition_org_plate", "organization_id", "normalized_plate"),
+        Index("idx_recognition_org_nop_time", "organization_id", "no_plate_found", "timestamp"),
     )

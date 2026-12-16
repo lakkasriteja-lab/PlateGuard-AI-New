@@ -1,11 +1,11 @@
 # PlateGuard AI — Testing, Evaluation & Frontend Quality Report
 
-**Evaluation Timestamp:** 2026-12-09T06:50:42Z  
-**Hardware / Runtime:** Windows-11-10.0.26300-SP0 · Intel64 Family 6 Model 170 Stepping 4 · Python 3.12.16 · PostgreSQL (`psycopg2`) · CPU Inference (`yolo_ready=True`, `opencv_ready=True`, `easyocr_ready=True`)
+**Evaluation Timestamp:** 2026-12-15T18:41:31Z  
+**Hardware / Runtime:** Windows-11-10.0.26300-SP0 · Intel64 Family 6 Model 170 Stepping 4 · Python 3.12.16 (`.venv`) · PostgreSQL (`psycopg2`) · CPU Inference (`yolo_ready=True`, `opencv_ready=True`, `easyocr_ready=True`)
 
 ---
 
-## 1. Automated Test Suite Results (99 Core IEEE Tests + 16 Hardening/E2E)
+## 1. Automated Test Suite Results (99 Core IEEE Tests + 23 Hardening/CV/Concurrency/E2E)
 
 All tests executed in isolated temporary databases via `server/tests/conftest.py` (zero skipped tests):
 
@@ -18,8 +18,8 @@ All tests executed in isolated temporary databases via `server/tests/conftest.py
 | Parking domain | `server/tests/test_parking_domain.py` | 20 | 20 | 0 | 0 |
 | Access-control domain | `server/tests/test_access_control_domain.py` | 9 | 9 | 0 | 0 |
 | **IEEE 6-Suite Total** | **6 core suites** | **99** | **99** | **0** | **0** |
-| Hardening, Eval Auth & 17-Step E2E | `test_phase12_hardening.py` + `test_e2e_integration.py` | 18 | 18 | 0 | 0 |
-| **Full Backend Total** | **`pytest server/tests -v`** | **117** | **117** | **0** | **0** |
+| Hardening, CV, JWT/Concurrency & E2E | `test_phase12_hardening.py` + `test_e2e_integration.py` | 23 | 23 | 0 | 0 |
+| **Full Backend Total** | **`pytest server/tests -v`** | **122** | **122** | **0** | **0** |
 
 ### End-to-End Lifecycle Verification
 Verified in `test_entry_exit_domain.py::test_25_complete_ieee_end_to_end_lifecycle_scenario` and `test_e2e_integration.py`:
@@ -30,7 +30,8 @@ Verified in `test_entry_exit_domain.py::test_25_complete_ieee_end_to_end_lifecyc
 ## 2. Reproducible Benchmark Results vs. Historical Paper Values
 
 Executed via [run_evaluation.py](file:///E:/Projects/PlateGuard-AI-Recovery/server/scripts/run_evaluation.py) (also callable from the **Research & Evaluation** UI page `/app/evaluation`) against live PostgreSQL (`localhost:5432/plateguard_db`) using isolated `eval_*` tenants (cleaned up automatically):
-- **Standard Profile (`eval_20261209_064817_76022b`):** `anpr_trials=20`, `api_trials=30` per endpoint, `99/99` IEEE pytest PASS, `8/8` E2E PASS.
+- **Final Standard Profile (`eval_20261215_184024_793fc6`):** `anpr_trials=20`, `api_trials=30` per endpoint, `99/99` IEEE pytest PASS, `8/8` E2E PASS (`mean AI 480.59 ms`, `Camera client P95 16.74 ms`, `Alerts client P95 13.52 ms`, `bcrypt 360.97 / 351.46 ms`).
+- **Pre-Optimization Standard Profile (`eval_20261209_092640_f33ee7`):** `anpr_trials=20`, `api_trials=30` per endpoint, `99/99` IEEE pytest PASS.
 - **Stress Profile (`eval_20261209_065042_a216c0`):** `anpr_trials=40`, `api_trials=60` per endpoint, `99/99` IEEE pytest PASS, `8/8` E2E PASS.
 
 See [IEEE_RESULTS_COMPARISON.md](file:///E:/Projects/PlateGuard-AI-Recovery/docs/IEEE_RESULTS_COMPARISON.md) for the full Standard + Stress metric tables separating client end-to-end P95 from server processing P95 (`X-Process-Time-Ms`), and `docs/evaluation_runs/latest.json` for raw machine-readable output.

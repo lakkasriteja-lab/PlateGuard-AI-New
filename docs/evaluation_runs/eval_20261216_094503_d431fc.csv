@@ -1,0 +1,10 @@
+Category,Metric,IEEE Reference (ms),Actual Client P95/Val (ms),Server P95 (ms),Diff (ms),Diff (%),Status
+ANPR,AI Pipeline Mean,30.54,71.28,,40.74,133.4,Above reference
+ANPR,AI Pipeline Min,14.19,64.9,,50.71,357.4,Above reference
+ANPR,AI Pipeline Max,62.11,109.2,,47.09,75.8,Above reference
+Backend P95,Plate lookup,19.94,27.93,15.18,7.99,40.1,Above reference
+Backend P95,Parking inventory and statistics,17.53,28.88,9.65,11.35,64.7,Above reference
+Backend P95,Active vehicle roster,65.62,27.08,11.63,-38.54,-58.7,Below reference
+Backend P95,Camera fleet telemetry,14.52,30.04,12.29,15.52,106.9,Above reference
+Backend P95,Security alerts and metrics,15.67,41.0,17.89,25.33,161.6,Above reference
+Backend P95,Operational telemetry snapshot,31.72,32.52,16.47,0.8,2.5,Within reference

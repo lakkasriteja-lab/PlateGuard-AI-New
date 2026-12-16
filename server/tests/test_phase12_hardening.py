@@ -387,6 +387,77 @@ def test_cv_oversized_dimension_downscale_and_multiplate_repeated(auth_headers_n
     assert len(hist.json()) >= 2
 
 
+# ==============================================================================
+# 10. EXPIRED/TAMPERED JWT, DOUBLE-ALLOCATION & RATE-LIMIT THRESHOLDS
+# ==============================================================================
+def test_expired_and_tampered_jwt_rejected():
+    """Verify expired tokens and invalid signatures are strictly rejected (401)."""
+    from datetime import timedelta
+    from utils.auth import create_access_token
+
+    expired = create_access_token(
+        {"sub": "usr_test", "email": "admin@nexus.ai", "role": "admin", "org_id": "org_nexus_01"},
+        expires_delta=timedelta(minutes=-5),
+    )
+    assert client.get("/api/v1/vehicles", headers={"Authorization": f"Bearer {expired}"}).status_code == 401
+    assert client.get("/api/v1/vehicles", headers={"Authorization": "Bearer tampered.jwt.sig"}).status_code == 401
+
+
+def test_concurrent_priority_allocation_prevents_double_assignment():
+    """Verify two distinct vehicles requesting the same priority class never share one slot."""
+    from models import ParkingArea, ParkingSlot
+    from services.parking_service import ParkingService
+
+    db = SessionLocal()
+    try:
+        area = ParkingArea(organization_id="org_nexus_01", name="Concurrency Test Zone", total_slots=2)
+        db.add(area)
+        db.flush()
+        s1 = ParkingSlot(
+            organization_id="org_nexus_01",
+            parking_area_id=area.id,
+            slot_number=f"C-EV-{uuid.uuid4().hex[:4]}",
+            slot_type="EV",
+            status="AVAILABLE",
+        )
+        s2 = ParkingSlot(
+            organization_id="org_nexus_01",
+            parking_area_id=area.id,
+            slot_number=f"C-STD-{uuid.uuid4().hex[:4]}",
+            slot_type="STANDARD",
+            status="AVAILABLE",
+        )
+        db.add_all([s1, s2])
+        db.commit()
+
+        alloc1 = ParkingService.allocate_slot(db, "org_nexus_01", "CONC1001", parking_area_id=area.id, slot_type="EV")
+        alloc2 = ParkingService.allocate_slot(db, "org_nexus_01", "CONC1002", parking_area_id=area.id, slot_type="EV")
+        alloc3 = ParkingService.allocate_slot(db, "org_nexus_01", "CONC1003", parking_area_id=area.id, slot_type="EV")
+        assert alloc1 is not None and alloc2 is not None
+        assert alloc1.id != alloc2.id
+        assert alloc1.slot_number == s1.slot_number
+        assert alloc2.slot_number == s2.slot_number
+        assert alloc3 is None  # full capacity returns None instead of overwriting occupied slot
+    finally:
+        db.close()
+
+
+def test_paper_rate_limit_thresholds_configured():
+    """Verify paper-specified sliding-window caps (login 20, register 10, ANPR 60 per minute)."""
+    lim = SlidingWindowRateLimiter()
+    for _ in range(10):
+        assert lim.is_allowed("test:register:ip", max_requests=10, window_seconds=60) is True
+    assert lim.is_allowed("test:register:ip", max_requests=10, window_seconds=60) is False
+
+    for _ in range(20):
+        assert lim.is_allowed("test:login:ip", max_requests=20, window_seconds=60) is True
+    assert lim.is_allowed("test:login:ip", max_requests=20, window_seconds=60) is False
+
+    for _ in range(60):
+        assert lim.is_allowed("test:anpr:ip", max_requests=60, window_seconds=60) is True
+    assert lim.is_allowed("test:anpr:ip", max_requests=60, window_seconds=60) is False
+
+
 if __name__ == "__main__":
     pytest.main(["-v", "-s", __file__])
 

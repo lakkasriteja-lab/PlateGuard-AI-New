@@ -5,6 +5,7 @@ Calculates genuine telemetry aggregated directly from PostgreSQL entities with z
 
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -46,104 +47,87 @@ def _resolve_window(time_filter: str) -> tuple[datetime, datetime]:
     return start, end
 
 
+_SNAPSHOT_SQL = text(
+    """
+    SELECT
+        (SELECT COUNT(*) FROM vehicles WHERE organization_id = :org) AS reg_vehicles,
+        (SELECT COUNT(*) FROM vehicle_presence WHERE organization_id = :org AND status = 'INSIDE') AS inside_cnt,
+        (SELECT COALESCE(SUM(CASE WHEN movement_type = 'ENTRY' THEN 1 ELSE 0 END), 0)
+           FROM entry_exit_events WHERE organization_id = :org AND timestamp >= :ws AND timestamp <= :we) AS ee_entries,
+        (SELECT COALESCE(SUM(CASE WHEN movement_type = 'EXIT' THEN 1 ELSE 0 END), 0)
+           FROM entry_exit_events WHERE organization_id = :org AND timestamp >= :ws AND timestamp <= :we) AS ee_exits,
+        (SELECT COUNT(id) FROM access_events WHERE organization_id = :org AND timestamp >= :ws AND timestamp <= :we) AS acc_total,
+        (SELECT COALESCE(SUM(CASE WHEN decision = 'ALLOW' THEN 1 ELSE 0 END), 0)
+           FROM access_events WHERE organization_id = :org AND timestamp >= :ws AND timestamp <= :we) AS acc_allow,
+        (SELECT COALESCE(SUM(CASE WHEN decision = 'DENY' THEN 1 ELSE 0 END), 0)
+           FROM access_events WHERE organization_id = :org AND timestamp >= :ws AND timestamp <= :we) AS acc_deny,
+        (SELECT AVG(ocr_confidence)
+           FROM access_events WHERE organization_id = :org AND timestamp >= :ws AND timestamp <= :we) AS acc_avg_conf,
+        (SELECT COUNT(id) FROM recognition_events WHERE organization_id = :org AND timestamp >= :ws AND timestamp <= :we) AS rec_total,
+        (SELECT COALESCE(SUM(CASE WHEN NOT no_plate_found THEN 1 ELSE 0 END), 0)
+           FROM recognition_events WHERE organization_id = :org AND timestamp >= :ws AND timestamp <= :we) AS rec_ok,
+        (SELECT AVG(CASE WHEN NOT no_plate_found THEN overall_confidence ELSE NULL END)
+           FROM recognition_events WHERE organization_id = :org AND timestamp >= :ws AND timestamp <= :we) AS rec_avg_conf,
+        (SELECT AVG(inference_latency_ms)
+           FROM recognition_events WHERE organization_id = :org AND timestamp >= :ws AND timestamp <= :we) AS rec_avg_lat,
+        (SELECT COUNT(id) FROM cameras WHERE organization_id = :org) AS cam_total,
+        (SELECT COALESCE(SUM(CASE WHEN status = 'ONLINE' THEN 1 ELSE 0 END), 0) FROM cameras WHERE organization_id = :org) AS cam_on,
+        (SELECT COALESCE(SUM(CASE WHEN status = 'DEGRADED' THEN 1 ELSE 0 END), 0) FROM cameras WHERE organization_id = :org) AS cam_deg,
+        (SELECT COALESCE(SUM(CASE WHEN status = 'OFFLINE' THEN 1 ELSE 0 END), 0) FROM cameras WHERE organization_id = :org) AS cam_off,
+        (SELECT COALESCE(SUM(CASE WHEN status = 'STOPPED' THEN 1 ELSE 0 END), 0) FROM cameras WHERE organization_id = :org) AS cam_stop,
+        (SELECT COALESCE(SUM(queue_depth), 0) FROM cameras WHERE organization_id = :org) AS cam_qdepth,
+        (SELECT COALESCE(SUM(overflow_count), 0) FROM cameras WHERE organization_id = :org) AS cam_ovf,
+        (SELECT AVG(avg_latency_ms) FROM cameras WHERE organization_id = :org) AS cam_avg_lat,
+        (SELECT COUNT(id) FROM alerts WHERE organization_id = :org AND status IN ('NEW', 'OPEN', 'ACKNOWLEDGED')) AS alert_open,
+        (SELECT COALESCE(SUM(CASE WHEN severity = 'CRITICAL' THEN 1 ELSE 0 END), 0)
+           FROM alerts WHERE organization_id = :org AND status IN ('NEW', 'OPEN', 'ACKNOWLEDGED')) AS alert_crit
+    """
+)
+
+
 @router.get("/snapshot")
 async def get_operational_snapshot(
     time_filter: str = "TODAY",
     org_id: str = Depends(get_tenant_org_id),
     db: Session = Depends(get_db),
 ):
-    """Compute genuine operational telemetry snapshot directly from database records."""
+    """Compute genuine operational telemetry snapshot in 2 consolidated SQL queries."""
     window_start, window_end = _resolve_window(time_filter)
 
-    registered_vehicles = db.query(Vehicle).filter(Vehicle.organization_id == org_id).count()
-    vehicles_inside_count = (
-        db.query(VehiclePresence)
-        .filter(VehiclePresence.organization_id == org_id, VehiclePresence.status == "INSIDE")
-        .count()
-    )
-
-    entries_count = (
-        db.query(EntryExitEvent)
-        .filter(
-            EntryExitEvent.organization_id == org_id,
-            EntryExitEvent.movement_type == "ENTRY",
-            EntryExitEvent.timestamp >= window_start,
-            EntryExitEvent.timestamp <= window_end,
-        )
-        .count()
-    )
-    exits_count = (
-        db.query(EntryExitEvent)
-        .filter(
-            EntryExitEvent.organization_id == org_id,
-            EntryExitEvent.movement_type == "EXIT",
-            EntryExitEvent.timestamp >= window_start,
-            EntryExitEvent.timestamp <= window_end,
-        )
-        .count()
-    )
+    row = db.execute(
+        _SNAPSHOT_SQL,
+        {"org": org_id, "ws": window_start, "we": window_end},
+    ).one()
 
     parking_stats = ParkingService.get_stats(db, org_id)
 
-    access_events = (
-        db.query(AccessEvent)
-        .filter(
-            AccessEvent.organization_id == org_id,
-            AccessEvent.timestamp >= window_start,
-            AccessEvent.timestamp <= window_end,
-        )
-        .all()
-    )
-    recognitions = (
-        db.query(RecognitionEvent)
-        .filter(
-            RecognitionEvent.organization_id == org_id,
-            RecognitionEvent.timestamp >= window_start,
-            RecognitionEvent.timestamp <= window_end,
-        )
-        .all()
-    )
-
-    valid_recs = [r for r in recognitions if not r.no_plate_found]
-    total_scans = len(recognitions) if recognitions else len(access_events)
+    registered_vehicles = int(row[0] or 0)
+    vehicles_inside_count = int(row[1] or 0)
+    entries_count = int(row[2] or 0)
+    exits_count = int(row[3] or 0)
+    acc_total = int(row[4] or 0)
+    allowed = int(row[5] or 0)
+    denied = int(row[6] or 0)
+    acc_avg_conf = float(row[7] or 0.0)
+    rec_total = int(row[8] or 0)
+    successful_scans = int(row[9] or 0)
+    total_scans = rec_total if rec_total > 0 else acc_total
     avg_conf = (
-        round(sum(r.overall_confidence for r in valid_recs) / len(valid_recs), 1)
-        if valid_recs
-        else (
-            round(sum(e.ocr_confidence for e in access_events) / len(access_events), 1)
-            if access_events
-            else 0.0
-        )
+        round(float(row[10] or 0.0), 1)
+        if successful_scans > 0
+        else (round(acc_avg_conf, 1) if acc_total > 0 else 0.0)
     )
-    avg_rec_latency = (
-        round(sum(r.inference_latency_ms for r in recognitions) / len(recognitions), 2)
-        if recognitions
-        else 0.0
-    )
-
-    allowed = sum(1 for e in access_events if e.decision == "ALLOW")
-    denied = sum(1 for e in access_events if e.decision == "DENY")
-
-    cameras = db.query(Camera).filter(Camera.organization_id == org_id).all()
-    total_cameras = len(cameras)
-    online_cameras = sum(1 for c in cameras if c.status == "ONLINE")
-    degraded_cameras = sum(1 for c in cameras if c.status == "DEGRADED")
-    offline_cameras = sum(1 for c in cameras if c.status == "OFFLINE")
-    stopped_cameras = sum(1 for c in cameras if c.status == "STOPPED")
-    total_queue_depth = sum(c.queue_depth or 0 for c in cameras)
-    total_overflows = sum(c.overflow_count or 0 for c in cameras)
-    avg_cam_latency = (
-        round(sum(c.avg_latency_ms or 0.0 for c in cameras) / total_cameras, 1)
-        if total_cameras > 0
-        else 0.0
-    )
-
-    open_alerts = (
-        db.query(Alert)
-        .filter(Alert.organization_id == org_id, Alert.status.in_(ACTIVE_ALERT_STATUSES))
-        .all()
-    )
-    critical_alerts = sum(1 for a in open_alerts if a.severity == "CRITICAL")
+    avg_rec_latency = round(float(row[11] or 0.0), 2) if rec_total > 0 else 0.0
+    total_cameras = int(row[12] or 0)
+    online_cameras = int(row[13] or 0)
+    degraded_cameras = int(row[14] or 0)
+    offline_cameras = int(row[15] or 0)
+    stopped_cameras = int(row[16] or 0)
+    total_queue_depth = int(row[17] or 0)
+    total_overflows = int(row[18] or 0)
+    avg_cam_latency = round(float(row[19] or 0.0), 1) if total_cameras > 0 else 0.0
+    open_alerts_count = int(row[20] or 0)
+    critical_alerts = int(row[21] or 0)
 
     system_health = "OPERATIONAL"
     if offline_cameras > 0 and online_cameras == 0 and total_cameras > 0:
@@ -159,12 +143,12 @@ async def get_operational_snapshot(
         "vehiclesInside": vehicles_inside_count,
         "inboundEntries": entries_count,
         "outboundExits": exits_count,
-        "activeAlerts": len(open_alerts),
+        "activeAlerts": open_alerts_count,
         "criticalAlerts": critical_alerts,
         "parking": parking_stats,
         "anpr": {
             "totalScans": total_scans,
-            "successfulScans": len(valid_recs),
+            "successfulScans": successful_scans,
             "averageConfidence": avg_conf,
             "averageLatencyMs": avg_rec_latency,
             "allowedDecisions": allowed,

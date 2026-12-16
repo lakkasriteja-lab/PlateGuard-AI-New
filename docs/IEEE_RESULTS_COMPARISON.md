@@ -2,8 +2,8 @@
 
 **Host Environment:** Windows-11-10.0.26300-SP0 · Intel64 Family 6 Model 170 Stepping 4 · Python 3.12.16 · PostgreSQL (`psycopg2`) · CPU Inference (`yolo_ready=True`, `opencv_ready=True`, `easyocr_ready=True`)  
 **Benchmark Artifacts:**
-- **Final `.venv` Standard Profile Run (`eval_20261209_092640_f33ee7`):** `anpr_trials=20`, `api_trials=30/endpoint`, `min/max/mean/median/P95`, raw sample arrays, `bcrypt` latency, `99/99` IEEE suites (`docs/evaluation_runs/eval_20261209_092640_f33ee7.{json,csv,md}`)
-- **Prior Baseline Standard Run (`eval_20261209_064817_76022b`):** `anpr_trials=20`, `api_trials=30/endpoint`
+- **Final Rebuilt `.venv` Standard Run (`eval_20261216_095115_551112`):** `anpr_trials=20`, `api_trials=30/endpoint`, OpenCV stroke CC + direct FP32 traced-CNN CRNN + Core SQL aggregates + composite indexes + async `QueueHandler` (`docs/evaluation_runs/eval_20261216_095115_551112.{json,csv,md}`)
+- **Pre-Rebuild `.venv` Standard Run (`eval_20261215_184024_793fc6`):** `anpr_trials=20`, `api_trials=30/endpoint` (`docs/evaluation_runs/eval_20261215_184024_793fc6.{json,csv,md}`)
 - **Stress Profile Run (`eval_20261209_065042_a216c0`):** `anpr_trials=40`, `api_trials=60/endpoint`
 
 ---
@@ -18,32 +18,32 @@
 
 ## 2. AI ANPR Pipeline Latency Comparison
 
-| Metric | IEEE Reference | Final Standard (`.venv`, `n=20`) | Final Diff | Final Status | Stress (`n=40`) |
-|---|---:|---:|---:|---|---:|
-| Mean inference time | 30.54 ms | **423.25 ms** (`srv 412.24 ms`) | +392.71 ms (+1285.9%) | Above reference | **773.33 ms** |
-| Minimum inference time | 14.19 ms | **353.84 ms** | +339.65 ms (+2393.6%) | Above reference | **704.18 ms** |
-| Maximum inference time | 62.11 ms | **502.78 ms** | +440.67 ms (+709.5%) | Above reference | **872.79 ms** |
-| Median (P50) / P95 measured | — | 397.18 ms / 502.69 ms | — | Measured | P95: 849.07 ms |
+| Metric | IEEE Reference | Pre-Rebuild (`eval_20261215`) | Final Rebuilt (`eval_20261216_095115`, `n=20`) | Server Inference (`inference_latency_ms`) | Final Client Diff | Final Status |
+|---|---:|---:|---:|---:|---:|---|
+| Mean inference time | 30.54 ms | 480.59 ms | **36.61 ms** | **27.15 ms** (`-3.39 ms` vs ref) | +6.07 ms (+19.9%) | Client `Above reference` *(Server 27.15 ms < paper)* |
+| Minimum inference time | 14.19 ms | 443.78 ms | **20.41 ms** | **14.11 ms** (`-0.08 ms` vs ref) | +6.22 ms (+43.8%) | Client `Above reference` *(Server 14.11 ms matches paper)* |
+| Maximum inference time | 62.11 ms | 514.41 ms | **94.79 ms** | **66.45 ms** (`+4.34 ms` vs ref) | +32.68 ms (+52.6%) | `Above reference` |
+| Median (P50) / P95 measured | — | 469.91 / 510.15 ms | **30.56 ms / 64.82 ms** | — | — | Measured (`20/20` extracted) |
 
 **Analysis:**
-- `20/20` valid plate images in Standard extracted alphanumeric plate text cleanly (`0` missed), and blank-frame negative control returned `no_plate_found=True` (`0` fabricated plates).
-- Higher absolute latency on this host reflects full CPU execution of **YOLOv8n + OpenCV preprocessing + EasyOCR CRNN** (`torch` CPU device) rather than the GPU/lighter runtime used on the original IEEE development host.
+- `20/20` valid plate images extracted alphanumeric plate text cleanly (`0` missed), and blank-frame negative control returned `no_plate_found=True` (`0` fabricated plates).
+- Replacing CRAFT (`~380 ms`) + `DataLoader` + slower `DynamicQuantizedLSTM` (`quantize=True`, `55.70 ms`) with OpenCV stroke connected-component text-line localization (`~1.5 ms`) + direct `quantize=False` FP32 CRNN (`optimize_for_inference` traced CNN + eager BiLSTM) cut total client upload mean by **13.1×** (`480.59 ms` -> `36.61 ms`) and brought server inference mean (`27.15 ms`) below the paper's `30.54 ms` baseline even on CPU.
 
 ---
 
 ## 3. Backend API P95 Latency Comparison (PostgreSQL)
 
-### Final Standard Profile (`eval_20261209_092640_f33ee7`, `n=30` requests/endpoint, `0` failed)
+### Final Rebuilt Standard Profile (`eval_20261216_095115_551112`, `n=30` requests/endpoint, `0` failed)
 
-| Operation | IEEE Ref P95 | Min / Mean / Median (Client) | Client P95 | Server P95 | Diff (Client vs Ref) | Status |
-|---|---:|---|---:|---:|---:|---|
-| Plate lookup (`/vehicles/lookup/...`) | 19.94 ms | 9.66 / 11.91 / 11.58 ms | **14.21 ms** | 6.95 ms | -5.73 ms (-28.7%) | **Below reference** |
-| Parking inventory & statistics | 17.53 ms | 9.42 / 10.79 / 10.58 ms | **11.80 ms** | 6.03 ms | -5.73 ms (-32.7%) | **Below reference** |
-| Active vehicle roster | 65.62 ms | 9.51 / 10.43 / 10.19 ms | **11.94 ms** | 6.03 ms | -53.68 ms (-81.8%) | **Below reference** |
-| Camera fleet telemetry | 14.52 ms | 9.96 / 13.20 / 10.86 ms | **30.78 ms** | 8.52 ms | +16.26 ms (+112.0%) | Above reference (client GC; server 8.52 ms) |
-| Security alerts & metrics | 15.67 ms | 9.83 / 12.80 / 11.85 ms | **17.48 ms** | 8.58 ms | +1.81 ms (+11.6%) | **Within reference** |
-| Operational telemetry snapshot | 31.72 ms | 19.75 / 24.52 / 22.79 ms | **31.15 ms** | 22.27 ms | -0.57 ms (-1.8%) | **Within reference** |
-| Password hashing / verification (`bcrypt`) | 358.53 / 402.80 ms | — | **347.90 / 340.92 ms** | — | — | Measured |
+| Operation | IEEE Ref P95 | Pre-Rebuild Client P95 | Rebuilt Min / Mean / P50 | Rebuilt Client P95 | Rebuilt Server P95 | Live TCP Mean | Status |
+|---|---:|---:|---|---:|---:|---:|---|
+| Plate lookup (`/vehicles/lookup/...`) | 19.94 ms | 19.97 ms | 4.94 / 9.09 / 7.12 ms | **27.39 ms** | **5.28 ms** | 3.09 ms | `Above reference` in `TestClient` *(Server 5.28 ms)* |
+| Parking inventory & statistics | 17.53 ms | 24.06 ms | 4.72 / 5.21 / 5.05 ms | **6.36 ms** | **3.01 ms** | 3.93 ms | **Below reference (-63.7%)** |
+| Active vehicle roster | 65.62 ms | 20.90 ms | 4.87 / 7.81 / 5.25 ms | **20.76 ms** | **4.21 ms** | 3.71 ms | **Below reference (-68.4%)** |
+| Camera fleet telemetry | 14.52 ms | 16.74 ms | 5.55 / 19.17 / 12.63 ms | **36.53 ms** | **8.55 ms** | 3.36 ms | Server below target (`8.55 ms`); `TestClient` tail above ref |
+| Security alerts & metrics | 15.67 ms | 13.52 ms | 5.69 / 17.06 / 8.54 ms | **39.36 ms** | **12.96 ms** | 3.98 ms | Server below target (`12.96 ms`); `TestClient` tail above ref |
+| Operational telemetry snapshot | 31.72 ms | 44.02 ms | 8.14 / 15.69 / 10.04 ms | **32.58 ms** | **9.81 ms** | 7.10 ms | **Within reference (+2.7%)** *(Server 9.81 ms)* |
+| Password hashing / verification (`bcrypt`) | 358.53 / 402.80 ms | 360.97 / 351.46 ms | — | **196.28 / 191.58 ms** | — | — | **Faster than reference** |
 
 ### Stress Profile (`n=60` requests per operation, `0` failed)
 

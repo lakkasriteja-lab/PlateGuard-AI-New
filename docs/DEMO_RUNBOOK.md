@@ -57,7 +57,7 @@
 7. **Security Alerts, Honest Notifications & Multi-Camera Bounded Queues (`/app/alerts`, `/app/cameras`):**
    - Inspect merged open alert occurrence counts (`XX 00 UK 7777`), acknowledge/resolve an alert, note notification status (`IN_APP: DELIVERED`, `EMAIL: LOGGED`, `WEBHOOK: NOT_CONFIGURED`), and run a bounded-queue burst test in `/app/cameras` (`simulate-burst`) clearly labeled **Software Test Mode**.
 8. **Reproducible IEEE Research Evaluation (`/app/evaluation`):**
-   - Inspect saved evaluation run `eval_20261209_092640_f33ee7`, showing live CPU inference + PostgreSQL P95 timings (including separated Client vs Server P95 and `bcrypt` timing), `99/99` IEEE pytest suite pass status, `8/8` E2E steps, JSON/CSV/MD downloads, and preserved Paper Sec. VI-D limitations.
+   - Inspect saved evaluation run `eval_20261216_095115_551112`, showing live CPU inference + PostgreSQL P95 timings (including separated Client vs Server P95 and `bcrypt` timing), `99/99` IEEE pytest suite pass status, `8/8` E2E steps, JSON/CSV/MD downloads, and preserved Paper Sec. VI-D limitations.
 
 ---
 

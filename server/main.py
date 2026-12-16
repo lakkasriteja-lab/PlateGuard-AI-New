@@ -9,6 +9,9 @@ from contextlib import asynccontextmanager
 import sys
 import os
 import logging
+from logging.handlers import QueueHandler, QueueListener
+import queue
+import atexit
 import uuid
 import time
 from datetime import datetime
@@ -40,6 +43,15 @@ from routes import (
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("plateguard.main")
+_log_queue: queue.SimpleQueue = queue.SimpleQueue()
+_stream_handler = logging.StreamHandler()
+_stream_handler.setFormatter(logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
+_log_listener = QueueListener(_log_queue, _stream_handler, respect_handler_level=True)
+_log_listener.start()
+atexit.register(_log_listener.stop)
+logger.handlers.clear()
+logger.addHandler(QueueHandler(_log_queue))
+logger.propagate = False
 
 
 @asynccontextmanager

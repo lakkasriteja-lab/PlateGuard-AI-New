@@ -5,6 +5,7 @@ PlateGuard AI — Security Alerts & Threat Lifecycle Routes
 from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -42,28 +43,35 @@ async def list_alerts(
     return query.order_by(Alert.created_at.desc()).offset(offset).limit(limit).all()
 
 
+_ALERT_METRICS_SQL = text(
+    """
+    SELECT COUNT(id),
+           COALESCE(SUM(CASE WHEN status IN ('NEW', 'OPEN', 'ACKNOWLEDGED') THEN 1 ELSE 0 END), 0),
+           COALESCE(SUM(CASE WHEN severity = 'CRITICAL' AND status IN ('NEW', 'OPEN', 'ACKNOWLEDGED') THEN 1 ELSE 0 END), 0),
+           COALESCE(SUM(CASE WHEN severity = 'HIGH' AND status IN ('NEW', 'OPEN', 'ACKNOWLEDGED') THEN 1 ELSE 0 END), 0),
+           COALESCE(SUM(CASE WHEN created_at >= :today_start THEN 1 ELSE 0 END), 0)
+    FROM alerts
+    WHERE organization_id = :org
+    """
+)
+
+
 @router.get("/metrics/summary")
 async def get_alert_metrics(
     org_id: str = Depends(get_tenant_org_id),
     db: Session = Depends(get_db),
 ):
-    alerts = db.query(Alert).filter(Alert.organization_id == org_id).all()
     today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    alerts_today = sum(1 for a in alerts if a.created_at and a.created_at >= today_start)
-    open_alerts = sum(1 for a in alerts if a.status in ACTIVE_ALERT_STATUSES)
-    critical_alerts = sum(
-        1 for a in alerts if a.severity == "CRITICAL" and a.status in ACTIVE_ALERT_STATUSES
-    )
-    high_alerts = sum(
-        1 for a in alerts if a.severity == "HIGH" and a.status in ACTIVE_ALERT_STATUSES
-    )
-
+    row = db.execute(
+        _ALERT_METRICS_SQL,
+        {"org": org_id, "today_start": today_start},
+    ).one()
     return {
-        "totalAlerts": len(alerts),
-        "openAlerts": open_alerts,
-        "criticalAlerts": critical_alerts,
-        "highAlerts": high_alerts,
-        "alertsToday": alerts_today,
+        "totalAlerts": int(row[0] or 0),
+        "openAlerts": int(row[1] or 0),
+        "criticalAlerts": int(row[2] or 0),
+        "highAlerts": int(row[3] or 0),
+        "alertsToday": int(row[4] or 0),
     }
 
 
